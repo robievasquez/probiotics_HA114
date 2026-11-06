@@ -124,8 +124,8 @@ res_caz <- dbray_caz |>
     theme(legend.position = "bottom"))
 
 ## Save the plot
-ggsave("r_out/cazymes/bdiv_bray_14_21.tiff", plot = pl_caz,
-       device = "tiff", bg = "white", height = 6, width = 8, units = "in", dpi = 300)
+ggsave("r_out/cazymes/bdiv_bray_14_21.png", plot = pl_caz,
+       device = "png", bg = "white", height = 6, width = 8, units = "in", dpi = 300)
 
 # --- CAZy FAMILY ABUNDANCE DIFFERENCES: HA114 vs Control (LinDA) ---
 # LinDA (Linear model for Differential Abundance) from MicrobiomeStat.
@@ -259,7 +259,7 @@ ggsave(p_li_wk21_caz,  filename = "r_out/cazymes/linda//linda_wk21_volcano.pdf",
 # Combine 14 and 21
 p_li_wk14_21_caz <- ggarrange(p_li_wk14_caz, p_li_wk21_caz, nrow = 1, common.legend = TRUE, legend = "bottom")
 print(p_li_wk14_21_caz)
-ggsave(p_li_wk14_21_caz,  filename = "r_out/cazymes/linda//linda_wk14_21_volcano.pdf",  width = 12, height = 6)
+ggsave(p_li_wk14_21_caz,  filename = "r_out/cazymes/linda//linda_wk14_21_volcano.png",  width = 12, height = 6, dpi = 300, device = "png")
 
 # Barplots – q < 0.05 only (skipped when no hits)
 (bar_q_li_wk14_caz  <- wx_barplot_caz(pdf_li_wk14_caz ,     "CAZymes: Water vs HA-114 (Week 14)", "log2FC (HA-114 / Water)",  grp_colors))

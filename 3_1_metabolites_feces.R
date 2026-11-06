@@ -171,14 +171,15 @@ print(adonis_group_fec)
     theme_minimal() +
     labs(x=str_c('PC1 ', pc1_ev_fec, '%'), y=str_c('PC2 ', pc2_ev_fec, '%')) +
     theme_Publication() +
-    theme(legend.title = element_blank()) +
+    theme(legend.title = element_blank(),
+          legend.position = "bottom") +
     geom_text(data = as.data.frame(adonis_group_fec)["Group", ],
               aes(x = Inf, y = Inf,
                   label = paste0("R\u00b2 = ", round(R2, 3),
                                  ", p = ", round(`Pr(>F)`, 3))),
               hjust = 1.1, vjust = 1.1, size = 4, inherit.aes = FALSE))
 
-ggsave("r_out_metabolites_feces/pca_feces_no14.pdf", width = 6, height = 6)
+ggsave("r_out_metabolites_feces/pca_feces_no14.png", device = "png", width = 6, height = 6, dpi = 300)
 
 
 # PLS-DA plot metabolites #
@@ -399,7 +400,7 @@ heatmap_padding <- unit(c(2, 17, 5, 5), "mm")
 draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
      padding = heatmap_padding, merge_legend = TRUE)
 
-pdf("r_out_metabolites_feces/heatmap_noF14.pdf", width = 12, height = 6)
+png("r_out_metabolites_feces/heatmap_noF14.png", width = 12, height = 6, units = "in", res = 300)
 draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
      padding = heatmap_padding, merge_legend = TRUE)
 dev.off()

@@ -91,7 +91,7 @@ plot_box_lr <- ggplot(mb.lr, aes(x = Group, y = `Lacticaseibacillus rhamnosus`, 
 print(plot_box_lr)
 
 # Save the plot
-ggsave("r_out/lrhamnosus.tiff", plot_box_lr, device = "tiff", units = "in", bg = "white",
+ggsave("r_out/lrhamnosus.png", plot_box_lr, device = "png", units = "in", bg = "white",
        height = 6, width = 8, dpi = 300)
 
 #----------------------------------------------------------------------------

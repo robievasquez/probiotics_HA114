@@ -121,7 +121,7 @@ plot_bray <- dbray %>%
   geom_point(aes(color = Group), size = 3, alpha = 0.7) + 
   xlab(paste0('PCo1 (', round(expl_variance_bray[1], digits = 1),'%)')) +
   ylab(paste0('PCo2 (', round(expl_variance_bray[2], digits = 1),'%)')) +
-  facet_wrap(~Age_weeks, labeller=fac_lab) +
+  facet_wrap(~Age_weeks, nrow=2, ncol=1, labeller=fac_lab) +
   stat_ellipse(geom = "polygon", aes(color = Group, fill = Group), type = "norm",
                alpha = 0.1, linewidth = 1.0) +   
   scale_color_manual(values = c("Control" = pal_nejm()(2)[2],
@@ -144,8 +144,8 @@ plot_bray <- dbray %>%
 print(plot_bray)
 
 ## Save the plot
-ggsave("r_out/bdiv_bray_14_21.tiff", plot = plot_bray, device = "tiff", bg = "white", create.dir = TRUE,
-       height = 6, width = 8, units = "in", dpi = 300)
+ggsave("r_out/bdiv_bray_14_21.png", plot = plot_bray, device = "png", bg = "white", create.dir = TRUE,
+       height = 10, width = 7, units = "in", dpi = 150)
 
 #----------------------------------------------------------------------------
 # END

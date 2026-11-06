@@ -158,14 +158,15 @@ print(adonis_group_ser)
     theme_minimal() +
     labs(x=str_c('PC1 ', pc1_ev_ser, '%'), y=str_c('PC2 ', pc2_ev_ser, '%')) +
     theme_Publication() +
-    theme(legend.title = element_blank()) +
+    theme(legend.title = element_blank(),
+          legend.position = "bottom") +
     geom_text(data = as.data.frame(adonis_group_ser)["Group", ],
               aes(x = Inf, y = Inf,
                   label = paste0("R\u00b2 = ", round(R2, 3),
                                  ", p = ", round(`Pr(>F)`, 3))),
               hjust = 1.1, vjust = 1.1, size = 4, inherit.aes = FALSE))
 
-ggsave("r_out_metabolites_serum/pca_serum_noS5.pdf", width = 6, height = 6)
+ggsave("r_out_metabolites_serum/pca_serum_noS5.png", width = 6, height = 6, device = "png", dpi = 300, units = "in")
 
 
 # PLS-DA plot metabolites #
@@ -383,7 +384,7 @@ pl1_ser_anno_sub <- draw(pl1_ser_sub, annotation_legend_list = list(lgd_pvalue_s
 # merge_legend stacks the heatmap and annotation legends into a single column
 pl1_ser_anno_sub <- draw(pl1_ser_anno_sub, padding = unit(c(17, 2, 2, 2), "mm"), merge_legend = TRUE)
 
-pdf("r_out_metabolites_serum/heatmap_noS5.pdf", width = 10, height = 6)
+png("r_out_metabolites_serum/heatmap_noS5.png", width = 10, height = 6, units = "in", res = 300)
 pl1_ser_anno_sub
 dev.off()
 

@@ -186,8 +186,8 @@ ggsave(p_li_wk14_21, filename = "r_out/linda/linda_wk14_21_volcano.pdf", width =
 (bar_q_li_wk14  <- wx_barplot(pdf_li_wk14,     "HA-114 vs Water (Week 14)", "log2FC (HA-114 / Water)",  grp_colors))
 (bar_q_li_wk21  <- wx_barplot(pdf_li_wk21,  "HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water",  grp_colors))
 
-if (bar_q_li_wk14$n  > 0) ggsave(bar_q_li_wk14$plot,  filename = "r_out/linda/linda_wk14_barplot_q05.pdf", width = 9, height = 8)
-if (bar_q_li_wk21$n  > 0) ggsave(bar_q_li_wk21$plot,  filename = "r_out/linda/linda_wk21_barplot_q05.pdf", width = 9, height = 0.3 * bar_q_li_wk21$n + 2)
+if (bar_q_li_wk14$n  > 0) ggsave(bar_q_li_wk14$plot,  filename = "r_out/linda/linda_wk14_barplot_q05.png", width = 9, height = 8, dpi = 600, device = "png", units = "in")
+if (bar_q_li_wk21$n  > 0) ggsave(bar_q_li_wk21$plot,  filename = "r_out/linda/linda_wk21_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk21$n + 2, dpi = 600, device = "png", units = "in")
 
 #----------------------------------------------------------------------------
 # END
