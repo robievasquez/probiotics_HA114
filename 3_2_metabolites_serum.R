@@ -426,7 +426,8 @@ qval_labels_ser_sub <- wilcox_results_ser_sub %>%
           legend.text = element_text(size = 11),
           legend.key.size = unit(0.6, "cm"), 
           strip.text = element_text(size=10),
-          legend.title = element_blank()))
+          legend.title = element_blank(),
+          legend.position = "bottom"))
 
 ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.pdf", box_sig_ser_sub, width = 12, height = 6)
 
