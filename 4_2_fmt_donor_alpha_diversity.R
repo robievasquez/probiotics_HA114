@@ -1,0 +1,121 @@
+## For Mouse-to-Mouse FMT 
+## Alpha diversity (Shannon)
+## Data from QIIME 2 analysis
+
+# Load Packages
+library(tidyverse)
+library(vegan)
+library(ggpubr)
+library(ggsci)
+
+# Theme function
+theme_Publication <- function(base_size=14, base_family="sans") {
+  library(grid)
+  library(ggthemes)
+  library(stringr)
+  (theme_foundation(base_size=base_size, base_family=base_family)
+    + theme(plot.title = element_text(face = "bold",
+                                      size = rel(1.1), hjust = 0.5),
+            text = element_text(),
+            panel.background = element_rect(colour = NA, fill = NA),
+            plot.background = element_rect(colour = NA, fill = NA),
+            panel.border = element_rect(colour = NA),
+            axis.title = element_text(face = "bold",size = rel(1.0)),
+            axis.title.y = element_text(angle=90,vjust =2),
+            axis.title.x = element_text(vjust = -0.2),
+            axis.text = element_text(),
+            axis.line = element_line(colour="black"),
+            axis.ticks = element_line(),
+            panel.grid.major = element_line(colour="#f0f0f0"),
+            panel.grid.minor = element_blank(),
+            legend.key = element_rect(colour = NA),
+            legend.position = "bottom",
+            # legend.direction = "horizontal",
+            legend.key.size= unit(0.2, "cm"),
+            legend.spacing  = unit(0, "cm"),
+            # legend.title = element_text(face="italic"),
+            plot.margin=unit(c(10,5,5,5),"mm"),
+            strip.background=element_rect(colour="#f0f0f0",fill="#f0f0f0"),
+            strip.text = element_text(face="bold")
+    ))
+  
+}
+
+# Load data from QIIME2
+meta <- read_tsv("../data/metadata.tsv")
+sha <- read_tsv("../data/diversity/alpha_diversity/shannon_vector/metadata.tsv") %>%
+  slice(-1) %>% # drop the "#q2:types" row
+  rename(ID = id) %>%
+  mutate(
+    shannon_entropy = as.numeric(shannon_entropy),
+    Genotype = ifelse(Genotype == "TDP44", "TDP43", Genotype) # fix typo in source metadata (E24)
+  )
+
+# Subsets used for each comparison
+sha_wt <- sha %>% filter(Genotype == "WT")
+sha_tdp43 <- sha %>% filter(Genotype == "TDP43")
+
+# Helper: run Wilcoxon rank-sum test for a given grouping variable
+run_wilcox <- function(dat, group_var) {
+  wilcox.test(as.formula(paste("shannon_entropy ~", group_var)), data = dat)$p.value
+}
+
+# Helper: produce a Shannon diversity boxplot for a given grouping variable
+plot_shannon <- function(dat, group_var, title, p_val) {
+  p <- ggplot(dat, aes(x = .data[[group_var]], y = shannon_entropy, color = .data[[group_var]], fill = .data[[group_var]])) +
+    geom_boxplot(alpha = 0.1, outlier.shape = NA, linewidth = 1.0) +
+    geom_jitter(width = 0.15, size = 2)
+  
+  if (group_var == "Genotype") {
+    p <- p +
+      scale_color_manual(values = pal_nejm()(6)[c(3,6)]) +
+      scale_fill_manual(values = pal_nejm()(6)[c(3,6)], guide = "none")
+  } else {
+    p <- p +
+      scale_color_manual(values = pal_nejm()(2)) +
+      scale_fill_manual(values = pal_nejm()(2), guide = "none")
+  }
+  
+  p +
+    theme_Publication() +
+    labs(
+      title = title,
+      subtitle = paste0("Wilcoxon: p-adj = ", round(p_val, 3)),
+      x = group_var,
+      y = "Shannon diversity"
+    )
+}
+
+# Run Wilcoxon tests for all 3 comparisons, then FDR-correct the p-values together
+p_genotype_raw <- run_wilcox(sha, "Genotype")
+p_sex_wt_raw <- run_wilcox(sha_wt, "Sex")
+p_sex_tdp43_raw <- run_wilcox(sha_tdp43, "Sex")
+
+p_adj <- p.adjust(c(p_genotype_raw, p_sex_wt_raw, p_sex_tdp43_raw), method = "fdr")
+
+# Plot 1: Genotype (WT vs TDP43), all samples
+p_shannon_genotype <- plot_shannon(sha, "Genotype", "Shannon diversity (WT vs TDP43)", p_adj[1])
+print(p_shannon_genotype)
+
+# Plot 2: Sex difference within WT
+p_shannon_sex_wt <- plot_shannon(sha_wt, "Sex", "Shannon diversity (WT Male vs WT Female)", p_adj[2])
+print(p_shannon_sex_wt)
+
+# Plot 3: Sex difference within TDP43
+p_shannon_sex_tdp43 <- plot_shannon(sha_tdp43, "Sex", "Shannon diversity (TDP43 Male vs TDP43 Female)", p_adj[3])
+print(p_shannon_sex_tdp43)
+
+# Plot 4: Combine Plots
+p_shannon_all <- ggarrange(p_shannon_genotype, p_shannon_sex_tdp43, p_shannon_sex_wt, 
+                           nrow = 1)
+print(p_shannon_all)
+
+# Save the plots
+ggsave("../r_out/shannon_boxplot_geno.tif", p_shannon_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("../r_out/shannon_boxplot_wt_sex.tif", p_shannon_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("../r_out/shannon_boxplot_tdp_sex.tif", p_shannon_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("../r_out/shannon_boxplot_all.png", p_shannon_all, device = "png", units = "in", height = 5, width = 15, bg = "white")
+
+# ==============================================================================
+# End
+# ==============================================================================
