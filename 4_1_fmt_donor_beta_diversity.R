@@ -91,8 +91,11 @@ plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val) {
   
   if (group_var == "Genotype") {
     p <- p +
-      scale_color_manual(values = pal_nejm()(6)[c(3,6)]) +
-      scale_fill_manual(values = pal_nejm()(6)[c(3,6)], guide = "none")
+      scale_color_manual(values = c("WT" = "#B3B3B3",
+                                    "TDP43" = "#66C2A5")) +
+      scale_fill_manual(values = c("WT" = "#B3B3B3",
+                                   "TDP43" = "#66C2A5"), 
+                        guide = "none")
   } else if (group_var == "Group") {
     p <- p +
       scale_color_manual(values = pal_nejm()(8)[c(1,2,3,4)]) +

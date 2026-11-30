@@ -42,16 +42,16 @@ theme_Publication <- function(base_size=14, base_family="sans") {
 
 # colors
 grp_colors <- c(
-  "Higher in Water-treated"   = pal_nejm()(2)[2], 
-  "Higher in HA-114-treated" = pal_nejm()(2)[1],
+  "Higher in Water-treated"   = "#E5C494", 
+  "Higher in HA-114-treated" = "#E78AC3",
   "Not significant" = "grey70"
 )
 
 grp_colors_2 <- c(
-  "Higher in Week 5"  = pal_nejm()(2)[2], # Blue/Orange tint depending on palette
-  "Higher in Week 14" = pal_nejm()(2)[1],
-  "Higher in Week 21" = pal_nejm()(2)[1],
-  "Higher in Week 28" = pal_nejm()(2)[1],
+  "Higher in Week 5"  = "#E5C494",
+  "Higher in Week 14" = "#E78AC3",
+  "Higher in Week 21" = "#E78AC3",
+  "Higher in Week 28" = "#E78AC3",
   "Not significant"   = "grey70"
 )
 
@@ -97,7 +97,9 @@ wx_barplot <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
     geom_col() +
     scale_fill_manual(values = col_vals, name = NULL) +
     labs(x = xlab, y = NULL, title = title) +
-    theme_Publication()
+    theme_Publication() +
+    theme(axis.text = element_text(size = 12),
+          legend.text = element_text(size = 14))
   list(plot = p, n = nrow(plot_df_sig))
 }
 

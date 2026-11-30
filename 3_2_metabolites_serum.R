@@ -153,18 +153,21 @@ print(adonis_group_ser)
                  alpha = 0.3) +
     geom_point(size = 5) +
     ggtitle('PCA serum metabolites') +
-    scale_color_manual(values = pal_nejm()(2)[c(2,1)]) +
-    scale_fill_manual(values = pal_nejm()(2)[c(2,1)]) +
-    theme_minimal() +
+    scale_color_manual(values = c("Water-treated" = "#E5C494",
+                                  "HA-114-treated" = "#E78AC3")) +
+    scale_fill_manual(values = c("Water-treated" = "#E5C494",
+                                 "HA-114-treated" = "#E78AC3"), guide = "none") +
     labs(x=str_c('PC1 ', pc1_ev_ser, '%'), y=str_c('PC2 ', pc2_ev_ser, '%')) +
     theme_Publication() +
     theme(legend.title = element_blank(),
+          axis.text = element_text(size = 12),
+          legend.text = element_text(size = 14),
           legend.position = "bottom") +
     geom_text(data = as.data.frame(adonis_group_ser)["Group", ],
-              aes(x = Inf, y = Inf,
+              aes(x = -Inf, y = Inf,
                   label = paste0("R\u00b2 = ", round(R2, 3),
                                  ", p = ", round(`Pr(>F)`, 3))),
-              hjust = 1.1, vjust = 1.1, size = 4, inherit.aes = FALSE))
+              hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
 
 ggsave("r_out_metabolites_serum/pca_serum_noS5.png", width = 6, height = 6, device = "png", dpi = 300, units = "in")
 
@@ -327,12 +330,12 @@ met_matrix_transposed <- t(met_matrix_ser_sub)
 pval_ser_sub <- wilcox_results_ser_sub[match(rownames(met_matrix_ser_sub), wilcox_results_ser_sub$metabolite), ]
 
 # Define color functions for heatmap
-col_fun <- circlize::colorRamp2(c(-1, 0, 1), c(pal_nejm()(6)[6], "white", pal_nejm()(3)[3])) # color mapping for blocks heatmap
+col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#FC8D62", "#FAFAFA", "#8DA0CB")) # color mapping for blocks heatmap
 pvalue_col_fun = colorRamp2(c(0, 1, 3), c("lightgrey", "white", pal_nejm()(5)[5])) # color mapping for -log10(pvalue)
 
 row_ha_samples <- rowAnnotation(
   Group = sample_info_ser_sub$Group,
-  col = list(Group = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])), 
+  col = list(Group = c("Water-treated" = "#E5C494", "HA-114-treated" = "#E78AC3")), 
   show_annotation_name = FALSE
 )
 
@@ -352,7 +355,7 @@ col_ha_qvals <- columnAnnotation(
                        name = "Z-score", 
                        col = col_fun, 
                        rect_gp = gpar(col = "white", lwd = 2),
-                       column_title_gp = grid::gpar(fontsize = 12, fontface = "bold"),
+                       column_title_gp = grid::gpar(fontsize = 14, fontface = "bold"),
                        
                        # Samples are now rows
                        row_order = seq_len(nrow(met_matrix_transposed)),
@@ -389,7 +392,7 @@ pl1_ser_anno_sub
 dev.off()
 
 #----------------------------------------------------------------------------
-# 4. Boxplots for significant metabolites
+# 5. Boxplots for significant metabolites
 #----------------------------------------------------------------------------
 
 # Boxplots for all metabolites with a significant (BH-adjusted) q-value
@@ -418,7 +421,7 @@ qval_labels_ser_sub <- wilcox_results_ser_sub %>%
     geom_text(data = qval_labels_ser_sub, aes(x = Inf, y = Inf, label = label),
               inherit.aes = FALSE, hjust = 1.5, vjust = 1.5, size = 3.5) +
     facet_wrap(~metabolite, scales = "free_y", ncol = 4 ,labeller = labeller(metabolite = label_wrap_gen(20))) +
-    scale_fill_manual(values = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])) +
+    scale_fill_manual(values = c("Water-treated" = "#E5C494", "HA-114-treated" = "#E78AC3")) +
     labs(x = NULL, y = "log10(concentration)") +
     theme_Publication() +
     theme(axis.text.x = element_blank(),
@@ -429,41 +432,7 @@ qval_labels_ser_sub <- wilcox_results_ser_sub %>%
           legend.title = element_blank(),
           legend.position = "bottom"))
 
-ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.pdf", box_sig_ser_sub, width = 12, height = 6)
-
-# Boxplots for metabolites of interest
-int_met_ser <- c("Pantothenate_B5", "Nicotinate_B3", "Thiamine_B1")
-
-int_box_df_ser_sub <- met_ser_sub %>%
-  as.data.frame() %>%
-  rownames_to_column("ID") %>%
-  pivot_longer(-ID, names_to = "metabolite", values_to = "value") %>%
-  filter(metabolite %in% int_met_ser) %>%
-  left_join(sample_info_ser_sub, by = "ID") %>%
-  mutate(Group = factor(Group, levels = c("Water-treated", "HA-114-treated")))
-
-# One q-value label per facet, taken directly from wilcox_results_ser
-int_pval_labels_ser_sub <- wilcox_results_ser_sub %>%
-  filter(metabolite %in% int_met_ser) %>%
-  mutate(label = paste0("p-value (adj) = ", format.pval(q_value, digits = 2, eps = 0.001)))
-
-(int_box_sig_ser_sub <- ggplot(int_box_df_ser_sub, aes(x = Group, y = value, fill = Group)) +
-    geom_boxplot(outlier.shape = NA, width = 0.4) +
-    geom_jitter(width = 0.2, alpha = 0.5, height = 0) +
-    geom_text(data = int_pval_labels_ser_sub, aes(x = Inf, y = Inf, label = label),
-              inherit.aes = FALSE, hjust = 1, vjust = 1.5, size = 3.5) +
-    facet_wrap(~metabolite, scales = "free_y", ncol = 4 ,labeller = labeller(metabolite = label_wrap_gen(20))) +
-    scale_fill_manual(values = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])) +
-    labs(x = NULL, y = "log10(concentration)") +
-    theme_Publication() +
-    theme(axis.text.x = element_blank(),
-          axis.title.y = element_text(size = 11),
-          legend.text = element_text(size = 11),
-          legend.key.size = unit(0.6, "cm"), 
-          strip.text = element_text(size=9),
-          legend.title = element_blank()))
-
-ggsave("r_out_metabolites_serum/boxplots_other_met_noS5.pdf", int_box_sig_ser_sub, width = 12, height = 6)
+ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.png", box_sig_ser_sub, width = 12, height = 6, device = "png", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END

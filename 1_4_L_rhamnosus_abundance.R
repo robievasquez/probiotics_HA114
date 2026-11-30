@@ -79,13 +79,13 @@ plot_box_lr <- ggplot(mb.lr, aes(x = Group, y = `Lacticaseibacillus rhamnosus`, 
         axis.text.x = element_blank(),
         axis.title = element_text(size = 12, face = "bold"),
         strip.text = element_text(size = 12, face = "bold"),
-        legend.text = element_text(size = 12),
+        legend.text = element_text(size = 14),
         plot.title = element_text(face = "bold.italic")) +
   labs(title = "Lacticaseibacillus rhamnosus",
       y = "relative abundance",
        x = "Group") +
-  scale_fill_manual(values = c("Control" = pal_nejm()(2)[2],
-                                "HA114" = pal_nejm()(2)[1]),
+  scale_fill_manual(values = c("Control" = "#E5C494",
+                                "HA114" = "#E78AC3"),
                      labels = c("Control" = "Water-treated", "HA114" = "HA-114-treated"))
 
 print(plot_box_lr)

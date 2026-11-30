@@ -103,25 +103,29 @@ res_caz <- dbray_caz |>
     xlab(paste0('PCo1 (', round(expl_variance_caz[1], digits = 1),'%)')) +
     ylab(paste0('PCo2 (', round(expl_variance_caz[2], digits = 1),'%)')) +
     facet_wrap(~Age_weeks, labeller=fac_lab) +
-    scale_color_manual(values = c("Control" = pal_nejm()(2)[2],
-                                  "HA114" = pal_nejm()(2)[1]),
+    scale_color_manual(values = c("Control" = "#E5C494",
+                                  "HA114" = "#E78AC3"),
                        labels = c("Control" = "Water-treated", "HA114" = "HA-114-treated")) +
-    scale_fill_manual(values = c("Control" = pal_nejm()(2)[2],
-                                 "HA114" = pal_nejm()(2)[1]), guide = "none") +
+    scale_fill_manual(values = c("Control" = "#E5C494",
+                                 "HA114" = "#E78AC3"), guide = "none") +
     theme_Publication() +
     labs(color = "", fill = "", title = "CAZymes: HA-114 vs Water") +
     stat_ellipse(geom = "polygon", aes(color = Group, fill = Group), type = "norm",
                  alpha = 0.1, linewidth = 1.0) +
     geom_text(
       data = res_caz,
-      aes(x = Inf, y = Inf,
+      aes(x = -Inf, y = Inf,
           label = paste0("R\u00b2 = ", round(R2, 3), ", p = ", round(pvalue, 3))),
-      hjust = 1.1,
+      hjust = -0.1,
       vjust = 1.1,
-      size = 4,
+      size = 5,
       inherit.aes = FALSE
     ) +
-    theme(legend.position = "bottom"))
+    theme(axis.text = element_text(size = 12),
+          axis.title = element_text(size = 12, face = "bold"),
+          legend.text = element_text(size = 14),
+          strip.text = element_text(size = 12),
+          legend.position = "bottom"))
 
 ## Save the plot
 ggsave("r_out/cazymes/bdiv_bray_14_21.png", plot = pl_caz,
@@ -133,8 +137,8 @@ ggsave("r_out/cazymes/bdiv_bray_14_21.png", plot = pl_caz,
 #   Group: ref = "Control" → positive log2FC = Higher in HA114
 
 grp_colors <- c(
-  "Higher in Water-treated"   = pal_nejm()(2)[2], 
-  "Higher in HA-114-treated" = pal_nejm()(2)[1],
+  "Higher in Water-treated"   = "#E5C494", 
+  "Higher in HA-114-treated" = "#E78AC3",
   "Not significant" = "grey70"
 )
 
@@ -164,12 +168,17 @@ wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
     geom_text_repel(
       data = subset(plot_df, qval < 0.05 & (diff <= -2 | diff >= 2)),
       aes(label = stringr::str_wrap(as.character(feature), width = 20)),
-      size = 3, 
+      colour = "black",
+      size = 4, 
       max.overlaps = 20
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
-    theme_Publication()
+    theme_Publication() +
+    theme(axis.title = element_text(size = 12),
+          axis.text = element_text(size = 12),
+          legend.text = element_text(size = 14)
+    )
 }
 
 wx_barplot_caz <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
@@ -418,12 +427,12 @@ for (i in seq_along(gene_families2)) {
                 width = 0.2, alpha = 0.5, inherit.aes = FALSE) +
     scale_color_manual(labels = c("Control" = "Water-treated",
                                   "HA114" = "HA-114-treated"),
-                       values = c("Control" = pal_nejm()(2)[2], 
-                                  "HA114"   = pal_nejm()(2)[1])) +
+                       values = c("Control" = "#E5C494", 
+                                  "HA114"   = "#E78AC3")) +
     geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.3) +
     labs(title = gf, x = "Age (weeks)", y = "CLR(CPM)") +
     scale_x_continuous(breaks = timepoints) +
-    theme_Publication()
+    theme_Publication() 
   if (!is.null(contr_group)) {
     pl_group <- pl_group +
       geom_text(data = contr_group |> filter(sig != "ns"), aes(x = Age_weeks, y = y_pos, label = sig),
@@ -446,7 +455,8 @@ line_plots_group <- annotate_figure(line_plots_group,
                                     top = text_grob("HA-114 vs Water", face = "bold", size = 14))
 print(line_plots_group)
 
-ggsave(file.path("r_out/cazymes/GH78_GH106_lineplots_genotype.pdf"), line_plots_group, width = 12, height = 6)
+ggsave(file.path("r_out/cazymes/GH78_GH106_lineplots_genotype.png"), line_plots_group, width = 12, height = 6,
+       device = "png", dpi = 300)
 
 
 #----------------------------------------------------------------------------

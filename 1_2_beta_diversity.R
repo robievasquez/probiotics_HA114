@@ -124,28 +124,29 @@ plot_bray <- dbray %>%
   facet_wrap(~Age_weeks, nrow=2, ncol=1, labeller=fac_lab) +
   stat_ellipse(geom = "polygon", aes(color = Group, fill = Group), type = "norm",
                alpha = 0.1, linewidth = 1.0) +   
-  scale_color_manual(values = c("Control" = pal_nejm()(2)[2],
-                                "HA114" = pal_nejm()(2)[1]),
+  scale_color_manual(values = c("Control" = "#E5C494",
+                                "HA114" = "#E78AC3"),
                      labels = c("Control" = "Water-treated", "HA114" = "HA-114-treated")) +
-  scale_fill_manual(values = c("Control" = pal_nejm()(2)[2],
-                               "HA114" = pal_nejm()(2)[1]), guide = "none") +
+  scale_fill_manual(values = c("Control" = "#E5C494",
+                               "HA114" = "#E78AC3"), guide = "none") +
   theme_Publication() +
-  theme(axis.text = element_text(size = 10),
-        axis.title = element_text(size = 10, face = "bold"),
-        legend.text = element_text(size = 12),
+  theme(axis.text = element_text(size = 12),
+        axis.title = element_text(size = 12, face = "bold"),
+        legend.text = element_text(size = 14),
+        strip.text = element_text(size = 12),
         legend.position = "bottom") +
   labs(color = "", fill = "", title = "Beta diversity: HA-114 vs Water") +
   geom_text(data = res %>% filter(Age_weeks %in% c(14, 21)),
-            aes(x = Inf, y = 0.50,
+            aes(x = -Inf, y = 0.50,
           label = paste0("R\u00b2 = ", round(R2, 3),
                    ", p = ", round(pvalue, 3))),
-            hjust = 1.1, vjust = 1.1, size = 4, inherit.aes = FALSE)
+            hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE)
 
 print(plot_bray)
 
 ## Save the plot
-ggsave("r_out/bdiv_bray_14_21.png", plot = plot_bray, device = "png", bg = "white", create.dir = TRUE,
-       height = 10, width = 7, units = "in", dpi = 150)
+ggsave("r_out/bdiv_bray_14_21_new_col.png", plot = plot_bray, device = "png", bg = "white", create.dir = TRUE,
+       height = 9, width = 6, units = "in", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END

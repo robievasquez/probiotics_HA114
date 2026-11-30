@@ -46,8 +46,8 @@ theme_Publication <- function(base_size=14, base_family="sans") {
 
 # colors
 grp_colors <- c(
-  "Higher in Water-treated"   = pal_nejm()(2)[2], 
-  "Higher in HA-114-treated" = pal_nejm()(2)[1],
+  "Higher in Water-treated"   = "#E5C494", 
+  "Higher in HA-114-treated" = "#E78AC3",
   "Not significant" = "grey70"
 )
 
@@ -77,6 +77,7 @@ wx_volcano_path <- function(plot_df, title, xlab, col_vals) {
     geom_text_repel(
       data = subset(plot_df, qval < 0.05),
       aes(label = unname(pathway_expl_wrapped[as.character(feature)])),
+      colour = "black",
       size = 3, 
       max.overlaps = 20
     ) +
@@ -229,7 +230,7 @@ ggsave(p_li_wk21_path,  filename = "r_out/pathway/linda/linda_wk21_volcano.pdf",
 # Combine 14 and 21
 p_li_wk14_21_path<- ggarrange(p_li_wk14_path, p_li_wk21_path, nrow = 1, common.legend = TRUE, legend = "bottom")
 print(p_li_wk14_21_path)
-ggsave(p_li_wk14_21_path,  filename = "r_out/pathway/linda//linda_wk14_21_volcano.pdf",  width = 12, height = 6)
+ggsave(p_li_wk14_21_path,  filename = "r_out/pathway/linda//linda_wk14_21_volcano.png",  width = 12, height = 6, dpi = 300, device = "png")
 
 # Barplots – q < 0.05 only (skipped when no hits)
 (bar_q_li_main_path  <- wx_barplot(pdf_li_main_path,     "Water-treated vs HA114-treated (All Weeks) (q < 0.05)", "log2FC (HA114 / Water)",  grp_colors))

@@ -166,18 +166,21 @@ print(adonis_group_fec)
                  alpha = 0.3) +
     geom_point(size = 5) +
     ggtitle('PCA fecal metabolites') +
-    scale_color_manual(values = pal_nejm()(2)[c(2,1)]) +
-    scale_fill_manual(values = pal_nejm()(2)[c(2,1)]) +
-    theme_minimal() +
+    scale_color_manual(values = c("Water-treated" = "#E5C494",
+                                  "HA-114-treated" = "#E78AC3")) +
+    scale_fill_manual(values = c("Water-treated" = "#E5C494",
+                                 "HA-114-treated" = "#E78AC3"), guide = "none") +
     labs(x=str_c('PC1 ', pc1_ev_fec, '%'), y=str_c('PC2 ', pc2_ev_fec, '%')) +
     theme_Publication() +
     theme(legend.title = element_blank(),
+          axis.text = element_text(size = 12),
+          legend.text = element_text(size = 14),
           legend.position = "bottom") +
     geom_text(data = as.data.frame(adonis_group_fec)["Group", ],
-              aes(x = Inf, y = Inf,
+              aes(x = -Inf, y = Inf,
                   label = paste0("R\u00b2 = ", round(R2, 3),
                                  ", p = ", round(`Pr(>F)`, 3))),
-              hjust = 1.1, vjust = 1.1, size = 4, inherit.aes = FALSE))
+              hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
 
 ggsave("r_out_metabolites_feces/pca_feces_no14.png", device = "png", width = 6, height = 6, dpi = 300)
 
@@ -341,12 +344,12 @@ met_matrix_transposed <- t(met_matrix_fec_sub)
 pval_fec_sub <- wilcox_results_fec_sub[match(rownames(met_matrix_fec_sub), wilcox_results_fec_sub$metabolite), ]
 
 # Define color functions for heatmap
-col_fun <- circlize::colorRamp2(c(-1, 0, 1), c(pal_nejm()(6)[6], "white", pal_nejm()(3)[3])) # color mapping for blocks heatmap
+col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#FC8D62", "#FAFAFA", "#8DA0CB")) # color mapping for blocks heatmap
 pvalue_col_fun = colorRamp2(c(0, 1, 3), c("lightgrey", "white", pal_nejm()(5)[5])) # color mapping for -log10(pvalue)
 
 row_ha_samples <- rowAnnotation(
   Group = sample_info_fec_sub$Group,
-  col = list(Group = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])), 
+  col = list(Group = c("Water-treated" = "#E5C494", "HA-114-treated" = "#E78AC3")), 
   show_annotation_name = FALSE
 )
 
@@ -366,7 +369,7 @@ col_ha_qvals <- columnAnnotation(
                         name = "Z-score", 
                         col = col_fun, 
                         rect_gp = gpar(col = "white", lwd = 2),
-                        column_title_gp = grid::gpar(fontsize = 12, fontface = "bold"),
+                        column_title_gp = grid::gpar(fontsize = 14, fontface = "bold"),
                         
                         # Samples are now rows
                         row_order = seq_len(nrow(met_matrix_transposed)),
@@ -387,6 +390,7 @@ col_ha_qvals <- columnAnnotation(
                         row_gap = unit(2, "mm")                # FLIPPED from column_gap
 ))
 
+
 lgd_pvalue_sub = Legend(title = "q-value", col_fun = pvalue_col_fun, at = c(0, 1, 2, 3), 
                         labels = c("1", "0.1", "0.01", "0.001"))
 lgd_sig_sub = Legend(pch = c("*","**","***"), type = "points",
@@ -406,7 +410,7 @@ draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
 dev.off()
 
 #----------------------------------------------------------------------------
-# 4. Boxplots for significant metabolites
+# 5. Boxplots for significant metabolites
 #----------------------------------------------------------------------------
 
 # Boxplots for all metabolites with a significant (BH-adjusted) q-value
@@ -435,7 +439,7 @@ qval_labels_fec_sub <- wilcox_results_fec_sub %>%
     geom_text(data = qval_labels_fec_sub, aes(x = Inf, y = Inf, label = label),
               inherit.aes = FALSE, hjust = 1.5, vjust = 1.5, size = 3.5) +
     facet_wrap(~metabolite, scales = "free_y", ncol = 4 ,labeller = labeller(metabolite = label_wrap_gen(20))) +
-    scale_fill_manual(values = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])) +
+    scale_fill_manual(values = c("Water-treated" = "#E5C494", "HA-114-treated" = "#E78AC3")) +
     labs(x = NULL, y = "log10(concentration)") +
     theme_Publication() +
     theme(axis.text.x = element_blank(),
@@ -443,223 +447,10 @@ qval_labels_fec_sub <- wilcox_results_fec_sub %>%
           legend.text = element_text(size = 11),
           legend.key.size = unit(0.6, "cm"), 
           strip.text = element_text(size=10),
-          legend.title = element_blank()))
+          legend.title = element_blank(),
+          legend.position = "bottom"))
 
-ggsave("r_out_metabolites_feces/boxplots_sig_metabolites_noF14.pdf", box_sig_fec_sub, width = 10, height = 12)
-
-# Boxplots for metabolites of interest
-int_met_fec <- c("Pantothenate_B5", "Nicotinate_B3", "Thiamine_B1")
-
-int_box_df_fec_sub <- met_fec_sub %>%
-  as.data.frame() %>%
-  rownames_to_column("ID") %>%
-  pivot_longer(-ID, names_to = "metabolite", values_to = "value") %>%
-  filter(metabolite %in% int_met_fec) %>%
-  left_join(sample_info_fec_sub, by = "ID") %>%
-  mutate(Group = factor(Group, levels = c("Water-treated", "HA-114-treated")))
-
-# One q-value label per facet, taken directly from wilcox_results_fec
-int_pval_labels_fec_sub <- wilcox_results_fec_sub %>%
-  filter(metabolite %in% int_met_fec) %>%
-  mutate(label = paste0("p-value (adj) = ", format.pval(q_value, digits = 2, eps = 0.001)))
-
-(int_box_sig_fec_sub <- ggplot(int_box_df_fec_sub, aes(x = Group, y = value, fill = Group)) +
-    geom_boxplot(outlier.shape = NA, width = 0.4) +
-    geom_jitter(width = 0.2, alpha = 0.5, height = 0) +
-    geom_text(data = int_pval_labels_fec_sub, aes(x = Inf, y = Inf, label = label),
-              inherit.aes = FALSE, hjust = 1, vjust = 1.5, size = 3.5) +
-    facet_wrap(~metabolite, scales = "free_y", ncol = 4 ,labeller = labeller(metabolite = label_wrap_gen(20))) +
-    scale_fill_manual(values = c("Water-treated" = pal_nejm()(2)[2], "HA-114-treated" = pal_nejm()(2)[1])) +
-    labs(x = NULL, y = "log10(concentration)") +
-    theme_Publication() +
-    theme(axis.text.x = element_blank(),
-          axis.title.y = element_text(size = 11),
-          legend.text = element_text(size = 11),
-          legend.key.size = unit(0.6, "cm"), 
-          strip.text = element_text(size=9),
-          legend.title = element_blank()))
-
-ggsave("r_out_metabolites_feces/boxplots_other_met_noF14.pdf", int_box_sig_fec_sub, width = 12, height = 6)
-
-#----------------------------------------------------------------------------
-# 5. Correlation between microbiome and fecal metabolites // Excluding F14 (L54)
-#----------------------------------------------------------------------------
-
-## Get microbiome data // all taxa from wks 21 (Water) and 28 (HA114)
-list <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32",
-          "L49", "L50", "L51", "L52", "L53", "L54", "L55", "L56")
-meta <- readRDS("r_out/meta_microbiome.RDS") %>%
-  dplyr::select(ID, MouseID, Age_weeks, Group) %>%
-  filter(ID %in% list)
-dim(meta)
-
-meta_x <- meta %>%
-  filter(ID != "L54")
-
-mb_raw_no_f14 <- readRDS("r_out/microbiome_filtered.RDS") %>%
-  filter(rownames(.) != "L54")
-pseudocounts_x <- mb_raw_no_f14 %>%
-  summarise(across(where(is.numeric), ~ {
-    positive_values <- .x[.x > 0]
-    if (length(positive_values) == 0) NA_real_ else min(positive_values) / 2
-  }))
-bugs_x <- names(pseudocounts_x)[!is.na(unlist(pseudocounts_x[1, ]))]
-mb_raw_x <- mb_raw_no_f14 %>%
-  filter(rownames(.) %in% meta_x$ID)
-mb_subset_x <- mb_raw_x %>%
-  mutate(across(where(is.numeric), ~ log10(.x + pseudocounts_x[[cur_column()]])))
-
-dim(mb_subset_x)
-mb_subset_x$ID <- rownames(mb_subset_x)
-
-## Get fecal metabolite data // excluding F14
-mtblts_fec <- readRDS("r_out_metabolites_feces/metabolomics_feces.RDS") #already log10-transformed
-rownames(mtblts_fec) <- list[match(rownames(mtblts_fec), paste0("F", seq_along(list)))] #match the IDs for the metabolites
-mtblts_fec_x <- mtblts_fec %>%
-  as.data.frame() %>%
-  tibble::rownames_to_column(var = "ID") %>%
-  filter(ID != "L54")
-head(mtblts_fec_x)
-dim(mtblts_fec_x)
-metabolites_fec_x <- setdiff(colnames(mtblts_fec_x), "ID")
-
-
-# Merge the mb dataframe with the pathways dataframe
-merged_fec_x <- mb_subset_x %>%
-  right_join(mtblts_fec_x, by = "ID") %>%
-  dplyr::select(-ID)
-
-### Correlations and heatmap ###
-# Calculate correlations and identify significant ones
-correlations_fec_x <- correlate_bugs_metabolites(merged_fec_x, bugs_x, metabolites_fec_x) %>% 
-  mutate(q.value = p.adjust(P.value, method = "fdr"))
-sig_metabolites_fec_x <- correlations_fec_x %>% filter(q.value < 0.05) %>% pull(Metabolites) %>% unique()
-# Keep only bugs with at least one strong (|r| > 0.5) and significant (q < 0.05) correlation
-sig_bugs_fec_x <- correlations_fec_x %>% filter(q.value < 0.05, abs(Correlation) > 0.5) %>% pull(Bug) %>% unique()
-correlations_filtered_fec_x <- correlations_fec_x %>% 
-  filter(Metabolites %in% sig_metabolites_fec_x, Bug %in% sig_bugs_fec_x)
-
-# Transform correlation data to matrix format - TRANSPOSED
-corr_matrix_fec_x <- correlations_filtered_fec_x %>%
-  dplyr::select(Bug, Metabolites, Correlation) %>%
-  pivot_wider(names_from = Bug, values_from = Correlation) %>%
-  column_to_rownames("Metabolites")
-
-# Store q-values in a matrix format for cell annotation - TRANSPOSED
-qval_matrix_fec_x <- correlations_filtered_fec_x %>%
-  dplyr::select(Bug, Metabolites, q.value) %>%
-  pivot_wider(names_from = Bug, values_from = q.value) %>%
-  column_to_rownames("Metabolites")
-
-# Flip orientation so bugs are rows and metabolites are columns
-corr_matrix_fec_x <- t(corr_matrix_fec_x)
-qval_matrix_fec_x <- t(qval_matrix_fec_x)
-
-# Define color scheme
-col_fun <- circlize::colorRamp2(c(-1, 0, 1), c(pal_nejm()(6)[6], "white", pal_nejm()(3)[3]))
-wrapped_labels <- wrap_label(rownames(corr_matrix_fec_x), width = 100)
-
-# Create the ComplexHeatmap with transposed matrix
-heatmap_bugs_metabol_feces_x <- Heatmap(
-  as.matrix(corr_matrix_fec_x),
-  name = "Correlation",
-  col = col_fun,
-  rect_gp = gpar(col = "white", lwd = 2),
-  na_col = "grey95",  # Color for NA values
-  layer_fun = function(j, i, x, y, width, height, fill) {   # Vectorized version of cell_fun for large heatmaps
-    corr_v <- ComplexHeatmap::pindex(as.matrix(corr_matrix_fec_x), i, j)
-    qval_v <- ComplexHeatmap::pindex(as.matrix(qval_matrix_fec_x), i, j)
-    l1 <- !is.na(corr_v) & qval_v < 0.001
-    l2 <- !is.na(corr_v) & qval_v >= 0.001 & qval_v < 0.01
-    l3 <- !is.na(corr_v) & qval_v >= 0.01 & qval_v < 0.05
-    if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 11), vjust = 0.75)
-    if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 11), vjust = 0.75)
-    if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 11), vjust = 0.75)
-  },
-  cluster_rows = TRUE,
-  cluster_columns = TRUE,
-  show_row_names = TRUE,
-  show_column_names = TRUE,
-  row_names_side = "left",
-  row_dend_side = "right",
-  row_names_gp = gpar(fontsize = 10),
-  column_names_gp = gpar(fontsize = 12),
-  row_names_rot = 0,
-  column_names_rot = 45,
-  height = unit(nrow(corr_matrix_fec_x) * 3, "mm") # scale height to the (large) number of bug rows so cells stay visible
-)
-heatmap_bugs_metabol_feces_x
-
-lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***","****"), type = "points", 
-                       labels = c("<0.05", "<0.01", "<0.001", "<0.001"),
-                       legend_gp = gpar(fontsize = 8))
-heatmap_anno_fec_metab_x <- draw(heatmap_bugs_metabol_feces_x, annotation_legend_list = list(lgd_sig_metab))
-
-heatmap_grob_fec_x <- grid.grabExpr(draw(
-  heatmap_bugs_metabol_feces_x, 
-  annotation_legend_list = list(lgd_sig_metab),
-  padding = unit(c(2, 10, 10, 2), "mm"), # bottom, left, top, right padding
-)
-)
-ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_noF14.pdf", plot = as_ggplot(heatmap_grob_fec_x),
-       width = 15, height = nrow(corr_matrix_fec_x) * 0.15 + 10, limitsize = FALSE)
-
-### Scatter plots for correlations of interest ###
-plot_microbe_metabolite_fec_x <- function(bug_feature, metabolite_feature) {
-  correlation_result <- correlations_fec_x %>%
-    filter(Bug == bug_feature, Metabolites == metabolite_feature)
-  plot_data <- mb_subset_x %>%
-    dplyr::select(ID, all_of(bug_feature)) %>%
-    inner_join(mtblts_fec_x %>% dplyr::select(ID, all_of(metabolite_feature)), by = "ID")
-  
-  ggplot(
-    plot_data,
-    aes(x = .data[[bug_feature]], y = .data[[metabolite_feature]])
-  ) +
-    geom_point(color = pal_nejm()(2)[2], size = 3) +
-    geom_smooth(method = "lm", se = TRUE, color = "black") +
-    annotate(
-      "text", x = -Inf, y = Inf, hjust = -0.05, vjust = 1.2,
-      label = sprintf(
-        "Spearman rho = %.2f\nFDR q = %.3g",
-        correlation_result$Correlation,
-        correlation_result$q.value
-      )
-    ) +
-    labs(
-      title = paste(bug_feature, str_replace_all(metabolite_feature, "_", " "), sep = " and "),
-      x = "log10(relative abundance)",
-      y = "log10(concentration)"
-    ) +
-    theme_Publication()
-}
-
-scatter_specs <- tribble(
-  ~bug, ~metabolite, ~filename,
-  "Faecalibacterium prausnitzii", "3-Hydroxybutyrate", "scatter_faecalibacterium_3_hydroxybutyrate_noF14.pdf",
-  "Flintibacter sp. KGMB00164", "Kynurenate", "scatter_flintibacter_kynurenate_noF14.pdf",
-  "Lawsonibacter asaccharolyticus", "Kynurenate", "scatter_lawsonibacter_kynurenate_noF14.pdf",
-  "Lacticaseibacillus rhamnosus", "Thiamine_B1", "scatter_l_rhamnosus_thiamine_b1_noF14.pdf",
-  "Enterococcus faecium", "Thiamine_B1", "scatter_enterococcus_thiamine_b1_noF14.pdf",
-  "Dysosmobacter welbionis", "Kynurenate", "scatter_dysosmobacter_kynurenate_noF14.pdf",
-  "Ruthenibacterium sp. TH_2024_36131", "3-Hydroxybutyrate", "scatter_ruthenibacterium_3_hydroxybutyrate_noF14.pdf",
-  "Pseudoflavonifractor gallinarum", "Kynurenate", "scatter_pseudoflavonifractor_kynurenate_noF14.pdf",
-  "Lacticaseibacillus rhamnosus", "Naringenin", "scatter_l_rhamnosus_naringenin_noF14.pdf",
-  "Lacticaseibacillus rhamnosus", "N-Acetyl-alanine", "scatter_l_rhamnosus_NAA_noF14.pdf",
-  "Lacticaseibacillus rhamnosus", "4-Acetamidobutyrate", "scatter_l_rhamnosus_4AB_noF14.pdf",
-  "Enterocloster bolteae", "3-Hydroxybutyrate", "scatter_enterocloster_3_hydroxybutyrate_noF14.pdf"
-)
-
-scatter_plots <- purrr::pmap(scatter_specs, function(bug, metabolite, filename) {
-  plot <- plot_microbe_metabolite_fec_x(bug, metabolite)
-  print(plot)
-  ggsave(
-    file.path("r_out_metabolites_feces/scatter_plots_noF14", filename),
-    plot,
-    width = 6, height = 6
-  )
-  plot
-})
+ggsave("r_out_metabolites_feces/boxplots_sig_metabolites_noF14.png", box_sig_fec_sub, width = 10, height = 12, device = "png", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END
