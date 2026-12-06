@@ -104,7 +104,7 @@ met_fec <- met_fec %>%
 met_fec <- replace_zeros(met_fec)
 
 met_fec <- apply(t(met_fec), 2, function(x) log10(as.numeric(x)))
-met_ser <- met_ser %>%
+met_fec <- met_fec %>%
   as.data.frame()
 rownames(met_fec) <- IDs
 head(met_fec)

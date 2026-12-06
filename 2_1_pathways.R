@@ -11,6 +11,7 @@ library(forcats)
 library(ComplexHeatmap)
 library(Cairo)
 library(microbiome)
+library(ggpubr)
 
 theme_Publication <- function(base_size=14, base_family="sans") {
   library(grid)
@@ -244,17 +245,6 @@ ggsave(p_li_wk21_path,  filename = "r_out/pathway/linda/linda_wk21_volcano.pdf",
 p_li_wk14_21_path <- ggarrange(p_li_wk5_path, p_li_wk14_path, p_li_wk21_path, nrow = 3, common.legend = TRUE, legend = "bottom")
 print(p_li_wk14_21_path)
 ggsave(p_li_wk14_21_path,  filename = "r_out/pathway/linda//linda_wk5_14_21_volcano_2.png",  width = 5, height = 12, dpi = 300, device = "png")
-
-# Barplots – q < 0.05 only (skipped when no hits)
-(bar_q_li_main_path  <- wx_barplot(pdf_li_main_path,     "Water-treated vs HA114-treated (All Weeks) (q < 0.05)", "log2FC (HA114 / Water)",  grp_colors))
-(bar_q_li_wk5_path   <- wx_barplot(pdf_li_wk5_path,   "Water-treated vs HA114-treated at Day 0 (Age = 5 Weeks)", "log2FC (HA114 / Water)",  grp_colors))
-(bar_q_li_wk14_path  <- wx_barplot(pdf_li_wk14_path,     "Water-treated vs HA114-treated at Day 63 (Age = 14 Weeks)", "log2FC (HA114 / Water)",  grp_colors))
-(bar_q_li_wk21_path  <- wx_barplot(pdf_li_wk21_path,  "Water-treated vs HA114-treated at Day 112 (Age = 14 Weeks)", "log2FC (HA114 / Water",  grp_colors))
-
-if (bar_q_li_main_path$n  > 0) ggsave(bar_q_li_main_path$plot,  filename = "r_out/cmprsn_btw_8_8/linda_path/linda_main_barplot_q05.pdf", width = 10, height = 0.25 * bar_q_li_main_path$n + 2)
-if (bar_q_li_wk5_path$n   > 0) ggsave(bar_q_li_wk5_path$plot,   filename = "r_out/cmprsn_btw_8_8/linda_path/linda_wk5_barplot_q05.pdf",  width = 10, height = 0.25 * bar_q_li_wk5_path$n  + 2)
-if (bar_q_li_wk14_path$n  > 0) ggsave(bar_q_li_wk14_path$plot,  filename = "r_out/cmprsn_btw_8_8/linda_path/linda_wk14_barplot_q05.pdf", width = 10, height = 0.25 * bar_q_li_wk14_path$n + 2)
-if (bar_q_li_wk21_path$n  > 0) ggsave(bar_q_li_wk21_path$plot,  filename = "r_out/cmprsn_btw_8_8/linda_path/linda_wk21_barplot_q05.pdf", width = 10, height = 0.25 * bar_q_li_wk21_path$n + 2)
 
 #----------------------------------------------------------------------------
 # END

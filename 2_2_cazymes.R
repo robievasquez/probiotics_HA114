@@ -98,6 +98,8 @@ res_caz <- dbray_caz |>
   }) |>
   bind_rows()
 
+  fac_lab <- as_labeller(c("5" = "Week 5", "14" = "Week 14", "21" = "Week 21"))
+
 (pl_caz <- ggplot(data = dbray_caz, aes(Axis.1, Axis.2)) +
     geom_point(aes(color = Group), size = 3, alpha = 0.7) +
     xlab(paste0('PCo1 (', round(expl_variance_caz[1], digits = 1),'%)')) +
