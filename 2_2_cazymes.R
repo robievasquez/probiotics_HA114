@@ -66,9 +66,9 @@ caz_mat <- cayman[, setdiff(names(cayman), "sampleID")]
 caz_mat <- caz_mat[rownames(caz_mat) %in% meta$ID, ]
 caz_mat <- log10(caz_mat + 1)
 
-# Beta diversity: week 14 & 21 only
+# Beta diversity: week 5, 14 & 21 only
 week14_21_ids <- meta |>
-  filter(Age_weeks %in% c(14,21)) |>
+  filter(Age_weeks %in% c(5,14,21)) |>
   pull(ID) |>
   intersect(rownames(caz_mat))
 
@@ -128,8 +128,8 @@ res_caz <- dbray_caz |>
           legend.position = "bottom"))
 
 ## Save the plot
-ggsave("r_out/cazymes/bdiv_bray_14_21.png", plot = pl_caz,
-       device = "png", bg = "white", height = 6, width = 8, units = "in", dpi = 300)
+ggsave("r_out/cazymes/bdiv_bray_5_14_21.png", plot = pl_caz,
+       device = "png", bg = "white", height = 5, width = 10, units = "in", dpi = 300)
 
 # --- CAZy FAMILY ABUNDANCE DIFFERENCES: HA114 vs Control (LinDA) ---
 # LinDA (Linear model for Differential Abundance) from MicrobiomeStat.
@@ -137,8 +137,8 @@ ggsave("r_out/cazymes/bdiv_bray_14_21.png", plot = pl_caz,
 #   Group: ref = "Control" → positive log2FC = Higher in HA114
 
 grp_colors <- c(
-  "Higher in Water-treated"   = "#E5C494", 
   "Higher in HA-114-treated" = "#E78AC3",
+  "Higher in Water-treated"   = "#E5C494",
   "Not significant" = "grey70"
 )
 
@@ -164,7 +164,7 @@ wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
     geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") + 
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_point(alpha = 0.7, size = 2) +
+    geom_point(alpha = 0.7, size = 3) +
     geom_text_repel(
       data = subset(plot_df, qval < 0.05 & (diff <= -2 | diff >= 2)),
       aes(label = stringr::str_wrap(as.character(feature), width = 20)),
@@ -177,8 +177,8 @@ wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
     theme_Publication() +
     theme(axis.title = element_text(size = 12),
           axis.text = element_text(size = 12),
-          legend.text = element_text(size = 14)
-    )
+          legend.text = element_text(size = 14)) +
+    guides(color = guide_legend(nrow = 2, byrow = TRUE))
 }
 
 wx_barplot_caz <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
@@ -265,10 +265,10 @@ ggsave(p_li_wk5_caz,   filename = "r_out/cazymes/linda//linda_wk5_volcano.pdf", 
 ggsave(p_li_wk14_caz,  filename = "r_out/cazymes/linda//linda_wk14_volcano_2.pdf",  width = 5, height = 6)
 ggsave(p_li_wk21_caz,  filename = "r_out/cazymes/linda//linda_wk21_volcano.pdf",  width = 5, height = 6)
 
-# Combine 14 and 21
-p_li_wk14_21_caz <- ggarrange(p_li_wk14_caz, p_li_wk21_caz, nrow = 1, common.legend = TRUE, legend = "bottom")
-print(p_li_wk14_21_caz)
-ggsave(p_li_wk14_21_caz,  filename = "r_out/cazymes/linda//linda_wk14_21_volcano.png",  width = 12, height = 6, dpi = 300, device = "png")
+# Combine 5, 14 and 21
+p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz,p_li_wk14_caz, p_li_wk21_caz, nrow = 3, common.legend = TRUE, legend = "bottom")
+print(p_li_wk5_14_21_caz)
+ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda//linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png")
 
 # Barplots – q < 0.05 only (skipped when no hits)
 (bar_q_li_wk14_caz  <- wx_barplot_caz(pdf_li_wk14_caz ,     "CAZymes: Water vs HA-114 (Week 14)", "log2FC (HA-114 / Water)",  grp_colors))
@@ -304,7 +304,7 @@ head(cayman)[1:5,1:5]
 cayman$sampleID <- rownames(cayman)
 fam <- ncol(cayman)
 
-# Filter out low-count samples (< 1M reads, as in script 2_1)
+# Filter out low-count samples (< 1M reads)
 lowcountids <- meta$ID[meta$LowCount == TRUE]
 message("Removing ", length(lowcountids), " low-count samples: ", paste(lowcountids, collapse = ", "))
 

@@ -1,0 +1,45 @@
+[workspace]
+name = "probiotics-ha114"
+channels = ["conda-forge", "bioconda"]
+platforms = ["osx-arm64"]
+
+[dependencies]
+r-base = ">=4.4,<4.5"
+r-tidyverse = "*"
+r-rio = "*"
+r-readxl = "*"
+r-ggthemes = "*"
+r-ggpubr = "*"
+r-ggsci = "*"
+r-ggrepel = "*"
+r-ggtext = "*"
+r-rstatix = "*"
+r-rmarkdown = "*"
+r-vegan = "*"
+r-ape = "*"
+r-doparallel = "*"
+r-microbiomestat = "*"
+r-cairo = "*"
+r-circlize = "*"
+r-patchwork = "*"
+r-hmisc = "*"
+r-igraph = "*"
+r-ggraph = "*"
+r-lme4 = ">=1.1_37,<2"
+r-lmertest = "*"
+r-reformulas = "*"
+bioconductor-phyloseq = "*"
+bioconductor-complexheatmap = "*"
+bioconductor-microbiome = "*"
+bioconductor-mixomics = "*"
+bioconductor-genomeinfodbdata = "==1.2.13"
+python = ">=3.10,<3.13"
+numpy = ">=1.23,<2"
+pandas = ">=1.5,<3"
+matplotlib = "*"
+seaborn = "*"
+scikit-learn = "*"
+mprod-package = "*"
+
+[tasks]
+install-bioc-data = 'cd "$CONDA_PREFIX/share" && PREFIX="$CONDA_PREFIX" installBiocDataPackage.sh genomeinfodbdata-1.2.13'

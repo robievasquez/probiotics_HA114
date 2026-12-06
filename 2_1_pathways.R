@@ -46,8 +46,8 @@ theme_Publication <- function(base_size=14, base_family="sans") {
 
 # colors
 grp_colors <- c(
-  "Higher in Water-treated"   = "#E5C494", 
   "Higher in HA-114-treated" = "#E78AC3",
+  "Higher in Water-treated"   = "#E5C494",
   "Not significant" = "grey70"
 )
 
@@ -70,21 +70,34 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
 }
 
 wx_volcano_path <- function(plot_df, title, xlab, col_vals) {
+  plot_df$color_grp <- factor(plot_df$color_grp, levels = names(col_vals))
+  
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
     geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") + 
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_point(alpha = 0.7, size = 2) +
+    geom_point(alpha = 0.7, size = 3, show.legend = TRUE) +
     geom_text_repel(
       data = subset(plot_df, qval < 0.05),
       aes(label = unname(pathway_expl_wrapped[as.character(feature)])),
       colour = "black",
-      size = 3, 
-      max.overlaps = 20
+      size = 4, 
+      max.overlaps = 20,
+      show.legend = FALSE
     ) +
-    scale_color_manual(values = col_vals, name = NULL) +
+    scale_color_manual(
+      values = col_vals, 
+      limits = names(col_vals), 
+      name = NULL, 
+      drop = FALSE
+    ) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
-    theme_Publication()
+    theme_Publication() +
+    theme(axis.title = element_text(size = 12),
+          axis.text = element_text(size = 12),
+          legend.text = element_text(size = 14)) +
+    guides(color = guide_legend(nrow = 2, byrow = TRUE))
 }
+
 
 
 wx_barplot_path <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
@@ -218,7 +231,7 @@ pdf_li_wk21_path  <- make_wx_plotdf(li_wk21_path,  "Higher in HA-114-treated", "
 
 # Volcano plots
 (p_li_main_path  <- wx_volcano_path(pdf_li_main_path,  "Pathways: HA-114 vs Water (All Weeks)", "log2FC (HA114 / Water)", grp_colors))
-(p_li_wk5_path   <- wx_volcano_path(pdf_li_wk5_path,   "Pathways: HA-114 vs Water",  "log2FC (HA-114 / Water)", grp_colors))
+(p_li_wk5_path   <- wx_volcano_path(pdf_li_wk5_path,   "Pathways: HA-114 vs Water (Week 5)",  "log2FC (HA-114 / Water)", grp_colors))
 (p_li_wk14_path  <- wx_volcano_path(pdf_li_wk14_path,  "Pathways: HA-114 vs Water (Week 14)",  "log2FC (HA-114 / Water)", grp_colors))
 (p_li_wk21_path  <- wx_volcano_path(pdf_li_wk21_path,  "Pathways: HA-114 vs Water (Week 21)",  "log2FC (HA-114 / Water)", grp_colors))
 
@@ -227,10 +240,10 @@ ggsave(p_li_wk5_path,   filename = "r_out/pathway/linda/linda_wk5_volcano.pdf", 
 ggsave(p_li_wk14_path,  filename = "r_out/pathway/linda/linda_wk14_volcano.pdf",  width = 7, height = 6)
 ggsave(p_li_wk21_path,  filename = "r_out/pathway/linda/linda_wk21_volcano.pdf",  width = 7, height = 6)
 
-# Combine 14 and 21
-p_li_wk14_21_path<- ggarrange(p_li_wk14_path, p_li_wk21_path, nrow = 1, common.legend = TRUE, legend = "bottom")
+# Combine plots
+p_li_wk14_21_path <- ggarrange(p_li_wk5_path, p_li_wk14_path, p_li_wk21_path, nrow = 3, common.legend = TRUE, legend = "bottom")
 print(p_li_wk14_21_path)
-ggsave(p_li_wk14_21_path,  filename = "r_out/pathway/linda//linda_wk14_21_volcano.png",  width = 12, height = 6, dpi = 300, device = "png")
+ggsave(p_li_wk14_21_path,  filename = "r_out/pathway/linda//linda_wk5_14_21_volcano_2.png",  width = 5, height = 12, dpi = 300, device = "png")
 
 # Barplots – q < 0.05 only (skipped when no hits)
 (bar_q_li_main_path  <- wx_barplot(pdf_li_main_path,     "Water-treated vs HA114-treated (All Weeks) (q < 0.05)", "log2FC (HA114 / Water)",  grp_colors))

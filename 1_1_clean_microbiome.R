@@ -66,12 +66,12 @@ write.csv(meta, "r_out/meta_microbiome.csv")
 
 # Tidy bracken table
 tab <- rio::import("combined_brackenoutput.txt")
-dim(tab) 
-names(tab) 
-tab <- tab %>% dplyr::select(name, taxonomy_lvl, contains("_frac")) %>% 
+tab <- tab %>% 
+  dplyr::select(name, taxonomy_lvl, contains("_frac")) %>% 
   filter(taxonomy_lvl == "S") %>% 
+  filter(!name %in% c("Homo sapiens", "Mus musculus")) %>% 
   dplyr::select(-taxonomy_lvl) %>% 
-  mutate(across(contains("_frac"), ~ .x * 100)) %>% # make %
+  mutate(across(contains("_frac"), ~ (.x / sum(.x)) * 100)) %>% 
   rename_with(~ str_remove(., ".tsv_frac"), 2:ncol(.))
 dim(tab) # 56 samples
 tab <- tab %>% dplyr::select(-all_of(lowcountids))

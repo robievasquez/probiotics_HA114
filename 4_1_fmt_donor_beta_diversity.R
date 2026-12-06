@@ -1,6 +1,4 @@
-## For Mouse-to-Mouse FMT 
-## Beta diversity based on Bray-Curtis
-## Data from QIIME 2 analysis
+## Beta diversity based on Bray-Curtis ##
 
 # Set seets
 set.seed(1234)
@@ -72,7 +70,8 @@ run_permanova <- function(dist_mat, meta, group_var) {
 }
 
 # Helper: run PCoA and produce a plot, given a (possibly FDR-adjusted) p-value
-plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val) {
+# Helper: run PCoA and produce a plot, given a named vector of colors
+plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val, palette) {
   ids <- rownames(meta)
   sub <- subset_dist(dist_mat, meta, ids)
   
@@ -84,37 +83,46 @@ plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val) {
     rename(PCo1 = V1, PCo2 = V2) %>%
     left_join(rownames_to_column(sub$meta, "ID"), by = "ID")
   
-  p <- ggplot(scores, aes(x = PCo1, y = PCo2, color = .data[[group_var]])) +
+  ggplot(scores, aes(x = PCo1, y = PCo2, color = .data[[group_var]])) +
     geom_point(size = 3) +
-    stat_ellipse(geom = "polygon", aes(color = .data[[group_var]], fill = .data[[group_var]]), type = "norm",
-                 alpha = 0.1, linewidth = 1.0, level = 0.95)
-  
-  if (group_var == "Genotype") {
-    p <- p +
-      scale_color_manual(values = c("WT" = "#B3B3B3",
-                                    "TDP43" = "#66C2A5")) +
-      scale_fill_manual(values = c("WT" = "#B3B3B3",
-                                   "TDP43" = "#66C2A5"), 
-                        guide = "none")
-  } else if (group_var == "Group") {
-    p <- p +
-      scale_color_manual(values = pal_nejm()(8)[c(1,2,3,4)]) +
-      scale_fill_manual(values = pal_nejm()(8)[c(1,2,3,4)], guide = "none")
-  } else {
-    p <- p +
-      scale_color_manual(values = pal_nejm()(2)) +
-      scale_fill_manual(values = pal_nejm()(2), guide = "none")
-  }
-  
-  p +
+    stat_ellipse(
+      geom = "polygon",
+      aes(color = .data[[group_var]], fill = .data[[group_var]]),
+      type = "norm", alpha = 0.1, linewidth = 1.0, level = 0.95
+    ) +
+    scale_color_manual(values = palette) +
+    scale_fill_manual(values = palette, guide = "none") +
     theme_Publication() +
+    theme(legend.text = element_text(size = 14)) +
     labs(
       title = title,
-      subtitle = paste0("PERMANOVA: p-adj = ", round(p_val, 3)),
+      subtitle = paste0("R² = ", round(r2, 3), ", p = ", round(p_val, 3)),
       x = paste0("PCo1 (", var_explained[1], "%)"),
       y = paste0("PCo2 (", var_explained[2], "%)")
     )
 }
+
+# Define custom named palettes for each comparison
+pal_genotype <- c(
+  "WT"    = "#E78AC3",
+  "TDP43" = "#A6D854"
+)
+
+pal_sex_wt <- c(
+  "Male"   = "#8DA0CB",
+  "Female" = "#FC8D62"
+)
+
+pal_sex_tdp <- c(
+  "Male"   = "#66C2A5",
+  "Female" = "#E5C494"
+)
+
+pal_grouped <- c(
+  "WT Male"      = "#8DA0CB",
+  "WT Female"    = "#FC8D62",
+  "TDP43 Male"   = "#66C2A5",
+  "TDP43 Female" = "#E5C494")
 
 # Subsets used for each comparison
 meta_wt <- meta %>% filter(Genotype == "WT")
@@ -132,23 +140,25 @@ pn_grouped <- run_permanova(dist_mat, meta_grouped, "Group")
 p_adj <- p.adjust(c(pn_genotype$p_raw, pn_sex_wt$p_raw, pn_sex_tdp43$p_raw, pn_grouped$p_raw), method = "fdr")
 
 # Plot 1: Genotype (WT vs TDP43), all samples
-p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "Beta diversity: WT vs TDP43 Donors", pn_genotype$r2, p_adj[1])
+p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn_genotype$r2, p_adj[1], pal_genotype)
 print(p_genotype)
 
 # Plot 2: Sex difference within WT
-p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "Beta diversity: WT Male vs WT Female Donors", pn_sex_wt$r2, p_adj[2])
+p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "WT Male vs WT Female Donors", pn_sex_wt$r2, p_adj[2], pal_sex_wt)
 print(p_sex_wt)
 
 # Plot 3: Sex difference within TDP43
-p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "Beta diversity: TDP43 Male vs TDP43 Female Donors", pn_sex_tdp43$r2, p_adj[3])
+p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn_sex_tdp43$r2, p_adj[3], pal_sex_tdp)
 print(p_sex_tdp43)
 
 # Plot 4: Genotype and sex groups
-p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Beta diversity: Genotype and Sex", pn_grouped$r2, p_adj[4])
+p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn_grouped$r2, p_adj[4], pal_grouped)
+p_grouped <- p_grouped +
+  guides(color = guide_legend(nrow = 2, byrow = TRUE))
 print(p_grouped)
 
 # Plot 5: Combine Plots 1-3
-p_bray_all <- ggarrange(p_genotype, p_sex_wt, p_sex_tdp43, p_grouped, nrow = 1)
+p_bray_all <- ggarrange(p_genotype, p_sex_wt, p_sex_tdp43, p_grouped, nrow = 1, align = "hv")
 print(p_bray_all)
 
 # Save the plots
@@ -156,7 +166,7 @@ ggsave("../r_out/bray_pcoa_geno.tif", p_genotype, device = "tiff", units = "in",
 ggsave("../r_out/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
 ggsave("../r_out/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
 ggsave("../r_out/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_all.png", p_bray_all, device = "png", units = "in", height = 7, width = 24, bg = "white", dpi = 300)
+ggsave("../r_out/bray_pcoa_all_new_col.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
 
 # ==============================================================================
 # End

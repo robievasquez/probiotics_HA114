@@ -112,16 +112,16 @@ res <- bind_rows(
 )
 print(res)
 
-fac_lab <- as_labeller(c("14" = "Week 14", "21" = "Week 21"))
+fac_lab <- as_labeller(c("5" = "Week 5", "14" = "Week 14", "21" = "Week 21"))
 
 # Week 14 and 21 only
 plot_bray <- dbray %>%
-  filter(Age_weeks %in% c(14, 21)) %>%
+  filter(Age_weeks %in% c(5, 14, 21)) %>%
   ggplot(aes(Axis.1, Axis.2)) +
   geom_point(aes(color = Group), size = 3, alpha = 0.7) + 
   xlab(paste0('PCo1 (', round(expl_variance_bray[1], digits = 1),'%)')) +
   ylab(paste0('PCo2 (', round(expl_variance_bray[2], digits = 1),'%)')) +
-  facet_wrap(~Age_weeks, nrow=2, ncol=1, labeller=fac_lab) +
+  facet_wrap(~Age_weeks, nrow=1, ncol=3, labeller=fac_lab) +
   stat_ellipse(geom = "polygon", aes(color = Group, fill = Group), type = "norm",
                alpha = 0.1, linewidth = 1.0) +   
   scale_color_manual(values = c("Control" = "#E5C494",
@@ -136,7 +136,7 @@ plot_bray <- dbray %>%
         strip.text = element_text(size = 12),
         legend.position = "bottom") +
   labs(color = "", fill = "", title = "Beta diversity: HA-114 vs Water") +
-  geom_text(data = res %>% filter(Age_weeks %in% c(14, 21)),
+  geom_text(data = res %>% filter(Age_weeks %in% c(5, 14, 21)),
             aes(x = -Inf, y = 0.50,
           label = paste0("R\u00b2 = ", round(R2, 3),
                    ", p = ", round(pvalue, 3))),
@@ -145,8 +145,8 @@ plot_bray <- dbray %>%
 print(plot_bray)
 
 ## Save the plot
-ggsave("r_out/bdiv_bray_14_21_new_col.png", plot = plot_bray, device = "png", bg = "white", create.dir = TRUE,
-       height = 9, width = 6, units = "in", dpi = 300)
+ggsave("r_out/bdiv_bray_5_14_21.png", plot = plot_bray, device = "png", bg = "white", create.dir = TRUE,
+       height = 5, width = 10, units = "in", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END

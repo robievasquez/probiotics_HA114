@@ -330,7 +330,7 @@ met_matrix_transposed <- t(met_matrix_ser_sub)
 pval_ser_sub <- wilcox_results_ser_sub[match(rownames(met_matrix_ser_sub), wilcox_results_ser_sub$metabolite), ]
 
 # Define color functions for heatmap
-col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#FC8D62", "#FAFAFA", "#8DA0CB")) # color mapping for blocks heatmap
+col_fun <- circlize::colorRamp2(c(-1, 0, 1), c("#8DA0CB", "#FAFAFA", "#FC8D62")) # color mapping for blocks heatmap
 pvalue_col_fun = colorRamp2(c(0, 1, 3), c("lightgrey", "white", pal_nejm()(5)[5])) # color mapping for -log10(pvalue)
 
 row_ha_samples <- rowAnnotation(
@@ -369,7 +369,7 @@ col_ha_qvals <- columnAnnotation(
                        column_dend_side = "top",           # FLIPPED from row_dend_side = "right"
                        
                        column_names_side = "bottom",          # Puts metabolite names at bottom
-                       column_names_gp = grid::gpar(fontsize = 10),
+                       column_names_gp = grid::gpar(fontsize = 12),
                        column_names_rot = 45, 
                        show_row_names = FALSE,                # FLIPPED from show_column_names
                        
@@ -380,14 +380,14 @@ lgd_pvalue_sub = Legend(title = "q-value", col_fun = pvalue_col_fun, at = c(0, 1
                         labels = c("1", "0.1", "0.01", "0.001"))
 lgd_sig_sub = Legend(pch = c("*","**","***"), type = "points",
                      labels = c("<0.05", "<0.01", "<0.001"),
-                     legend_gp = gpar(fontsize = 8))
+                     legend_gp = gpar(fontsize = 10))
 pl1_ser_anno_sub <- draw(pl1_ser_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub))
 
 # Extra left padding avoids clipping the longest row (metabolite) label
 # merge_legend stacks the heatmap and annotation legends into a single column
 pl1_ser_anno_sub <- draw(pl1_ser_anno_sub, padding = unit(c(17, 2, 2, 2), "mm"), merge_legend = TRUE)
 
-png("r_out_metabolites_serum/heatmap_noS5.png", width = 10, height = 6, units = "in", res = 300)
+png("r_out_metabolites_serum/heatmap_noS5_new_col.png", width = 10, height = 6, units = "in", res = 300)
 pl1_ser_anno_sub
 dev.off()
 

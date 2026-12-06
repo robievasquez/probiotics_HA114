@@ -80,7 +80,8 @@ plot_box_lr <- ggplot(mb.lr, aes(x = Group, y = `Lacticaseibacillus rhamnosus`, 
         axis.title = element_text(size = 12, face = "bold"),
         strip.text = element_text(size = 12, face = "bold"),
         legend.text = element_text(size = 14),
-        plot.title = element_text(face = "bold.italic")) +
+        plot.title = element_text(face = "bold.italic"),
+        legend.position = "bottom") +
   labs(title = "Lacticaseibacillus rhamnosus",
       y = "relative abundance",
        x = "Group") +
@@ -92,7 +93,7 @@ print(plot_box_lr)
 
 # Save the plot
 ggsave("r_out/lrhamnosus.png", plot_box_lr, device = "png", units = "in", bg = "white",
-       height = 6, width = 8, dpi = 300)
+       height = 5, width = 5, dpi = 300)
 
 #----------------------------------------------------------------------------
 # END

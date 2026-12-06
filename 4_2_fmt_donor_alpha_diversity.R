@@ -1,6 +1,4 @@
-## For Mouse-to-Mouse FMT 
-## Alpha diversity (Shannon)
-## Data from QIIME 2 analysis
+## Alpha diversity ##
 
 # Load Packages
 library(tidyverse)
@@ -61,30 +59,43 @@ run_wilcox <- function(dat, group_var) {
 }
 
 # Helper: produce a Shannon diversity boxplot for a given grouping variable
-plot_shannon <- function(dat, group_var, title, p_val) {
-  p <- ggplot(dat, aes(x = .data[[group_var]], y = shannon_entropy, color = .data[[group_var]], fill = .data[[group_var]])) +
+plot_shannon <- function(dat, group_var, title, p_val, palette) {
+  ggplot(dat, aes(x = .data[[group_var]], y = shannon_entropy, 
+                  color = .data[[group_var]], fill = .data[[group_var]])) +
     geom_boxplot(alpha = 0.1, outlier.shape = NA, linewidth = 1.0) +
-    geom_jitter(width = 0.15, size = 2)
-  
-  if (group_var == "Genotype") {
-    p <- p +
-      scale_color_manual(values = pal_nejm()(6)[c(3,6)]) +
-      scale_fill_manual(values = pal_nejm()(6)[c(3,6)], guide = "none")
-  } else {
-    p <- p +
-      scale_color_manual(values = pal_nejm()(2)) +
-      scale_fill_manual(values = pal_nejm()(2), guide = "none")
-  }
-  
-  p +
+    geom_jitter(width = 0.15, size = 2) +
+    scale_color_manual(values = palette) +
+    scale_fill_manual(values = palette, guide = "none") +
     theme_Publication() +
     labs(
       title = title,
-      subtitle = paste0("Wilcoxon: p-adj = ", round(p_val, 3)),
+      subtitle = paste0("q = ", round(p_val, 3)),
       x = group_var,
       y = "Shannon diversity"
     )
 }
+
+# Define custom named palettes for each comparison
+pal_genotype <- c(
+  "WT"    = "#E78AC3",
+  "TDP43" = "#A6D854"
+)
+
+pal_sex_wt <- c(
+  "Male"   = "#8DA0CB",
+  "Female" = "#FC8D62"
+)
+
+pal_sex_tdp <- c(
+  "Male"   = "#66C2A5",
+  "Female" = "#E5C494"
+)
+
+pal_grouped <- c(
+  "WT Male"      = "#8DA0CB",
+  "WT Female"    = "#FC8D62",
+  "TDP43 Male"   = "#66C2A5",
+  "TDP43 Female" = "#E5C494")
 
 # Run Wilcoxon tests for all 3 comparisons, then FDR-correct the p-values together
 p_genotype_raw <- run_wilcox(sha, "Genotype")
@@ -94,15 +105,15 @@ p_sex_tdp43_raw <- run_wilcox(sha_tdp43, "Sex")
 p_adj <- p.adjust(c(p_genotype_raw, p_sex_wt_raw, p_sex_tdp43_raw), method = "fdr")
 
 # Plot 1: Genotype (WT vs TDP43), all samples
-p_shannon_genotype <- plot_shannon(sha, "Genotype", "Shannon diversity (WT vs TDP43)", p_adj[1])
+p_shannon_genotype <- plot_shannon(sha, "Genotype", "Shannon diversity (WT vs TDP43)", p_adj[1], pal_genotype)
 print(p_shannon_genotype)
 
 # Plot 2: Sex difference within WT
-p_shannon_sex_wt <- plot_shannon(sha_wt, "Sex", "Shannon diversity (WT Male vs WT Female)", p_adj[2])
+p_shannon_sex_wt <- plot_shannon(sha_wt, "Sex", "Shannon diversity (WT Male vs WT Female)", p_adj[2], pal_sex_wt)
 print(p_shannon_sex_wt)
 
 # Plot 3: Sex difference within TDP43
-p_shannon_sex_tdp43 <- plot_shannon(sha_tdp43, "Sex", "Shannon diversity (TDP43 Male vs TDP43 Female)", p_adj[3])
+p_shannon_sex_tdp43 <- plot_shannon(sha_tdp43, "Sex", "Shannon diversity (TDP43 Male vs TDP43 Female)", p_adj[3], pal_sex_tdp)
 print(p_shannon_sex_tdp43)
 
 # Plot 4: Combine Plots
@@ -119,3 +130,4 @@ ggsave("../r_out/shannon_boxplot_all.png", p_shannon_all, device = "png", units 
 # ==============================================================================
 # End
 # ==============================================================================
+
