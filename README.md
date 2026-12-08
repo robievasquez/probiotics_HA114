@@ -53,6 +53,20 @@ S9-S16; L49-L56).
 | [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R) | Supplementary Fig. 8 (Shannon index) |
 | [`4_3_fmt_donor_differential_abundance.R`](4_3_fmt_donor_differential_abundance.R) | Figure 3E-F (LinDA genotype and sex within TDP43) |
 
+### Review and sensitivity analyses
+
+These scripts check statistical choices behind the figures above. They do not
+produce manuscript figures. They write tables to `r_out/review/` and need the
+outputs of the scripts listed in the last column.
+
+| Script | Checks | Needs |
+|---|---|---|
+| [`5_1_review_fmt_donor_permanova.R`](5_1_review_fmt_donor_permanova.R) | FMT donors: Shannon q-values; seeded PERMANOVAs (9,999 permutations); Genotype x Sex interaction; dispersion (betadisper) | `data/data_2` only |
+| [`5_2_review_baseline_and_time_effects.R`](5_2_review_baseline_and_time_effects.R) | HA-114 vs water at week 5 (baseline); change over time within water; within HA-114 with a mouse random intercept; group x time interaction (LinDA) | 1_1 |
+| [`5_3_review_cazymes_vs_lrhamnosus.R`](5_3_review_cazymes_vs_lrhamnosus.R) | Spearman correlation of each CAZyme family with *L. rhamnosus*; GH59 per group and week | 1_1 |
+| [`5_4_review_metabolomics_outliers.R`](5_4_review_metabolomics_outliers.R) | Metabolomics PERMANOVA and Wilcoxon results with and without F14 / S5 | 3_1, 3_2 |
+| [`5_5_review_correlations_exact_p.R`](5_5_review_correlations_exact_p.R) | Microbe-metabolite correlations of 3_4 with exact permutation p-values instead of `rcorr` p-values | 1_1, 3_1, 3_2 |
+
 ### Input data
 
 The data are not part of this repository. The scripts expect them in `data/`:
