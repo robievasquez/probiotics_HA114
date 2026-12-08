@@ -3,3 +3,12 @@
 .RData
 .Ruserdata
 .pixi/
+.DS_Store
+Rplots.pdf
+
+# Input data (not part of the repository) and generated outputs
+data/
+r_out/
+r_out_metabolites_feces/
+r_out_metabolites_serum/
+r_out_multiomics/

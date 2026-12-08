@@ -1,10 +1,10 @@
-## Alpha diversity ##
+## FMT donors (16S): alpha diversity - Supplementary Fig. 8 ##
+
+set.seed(1234) # reproducible jitter
 
 # Load Packages
 library(tidyverse)
-library(vegan)
 library(ggpubr)
-library(ggsci)
 
 # Theme function
 theme_Publication <- function(base_size=14, base_family="sans") {
@@ -39,9 +39,11 @@ theme_Publication <- function(base_size=14, base_family="sans") {
   
 }
 
-# Load data from QIIME2
-meta <- read_tsv("../data/metadata.tsv")
-sha <- read_tsv("../data/diversity/alpha_diversity/shannon_vector/metadata.tsv") %>%
+out_dir <- "r_out/fmt_donor"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Load data from QIIME2 (core metrics, rarefied to 15,350 reads)
+sha <- read_tsv("data/data_2/diversity/alpha_diversity/shannon_vector/metadata.tsv") %>%
   slice(-1) %>% # drop the "#q2:types" row
   rename(ID = id) %>%
   mutate(
@@ -122,10 +124,10 @@ p_shannon_all <- ggarrange(p_shannon_genotype, p_shannon_sex_tdp43, p_shannon_se
 print(p_shannon_all)
 
 # Save the plots
-ggsave("../r_out/shannon_boxplot_geno.tif", p_shannon_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/shannon_boxplot_wt_sex.tif", p_shannon_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/shannon_boxplot_tdp_sex.tif", p_shannon_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/shannon_boxplot_all.png", p_shannon_all, device = "png", units = "in", height = 5, width = 15, bg = "white")
+ggsave("r_out/fmt_donor/shannon_boxplot_geno.tif", p_shannon_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/shannon_boxplot_wt_sex.tif", p_shannon_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/shannon_boxplot_tdp_sex.tif", p_shannon_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/shannon_boxplot_all.png", p_shannon_all, device = "png", units = "in", height = 5, width = 15, bg = "white")
 
 # ==============================================================================
 # End

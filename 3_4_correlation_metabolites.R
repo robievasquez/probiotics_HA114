@@ -1,16 +1,12 @@
-## Correlations between microbes and metabolites (fecal / serum)
+## Correlations between microbes and metabolites within HA-114 mice at week 28
+## Figure 6E-F, Supplementary Fig. 23
 ## Barbara Verhaar, barbara.verhaar@dkfz-heidelberg.de
 
-## Libraries
 ## Load libraries
 library(tidyverse)
-library(ggsci)
 library(ggpubr)
-library(rio)
-library(forcats)
 library(ComplexHeatmap)
-library(Cairo)
-library(microbiome)
+library(Hmisc)
 
 # Plot theme
 theme_Publication <- function(base_size=12, base_family="sans") {
@@ -45,17 +41,8 @@ theme_Publication <- function(base_size=12, base_family="sans") {
   
 } 
 
-wrap_label <- function(label, width = 20) {
-  # Insert \n every `width` characters at spaces if possible
-  sapply(label, function(x) {
-    if (is.na(x)) return(NA)
-    paste(strwrap(x, width = width), collapse = "\n")
-  })
-}
-
 # Function to calculate correlations and identify significant ones
 correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
-  library(Hmisc)
   mat <- as.matrix(merged_df[, c(bugs, metabolites)])
   res <- rcorr(mat, type = "spearman")
   r <- res$r[bugs, metabolites, drop = FALSE]
@@ -69,14 +56,14 @@ correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
 
 
 #----------------------------------------------------------------------------
-# 1. Correlation between microbiome and fecal metabolites // Only week 28 data
+# 1. Correlation between microbiome and fecal metabolites (Supplementary Fig. 23, Figure 6E)
 #----------------------------------------------------------------------------
 
 ## Get microbiome data // all samples from wk 28 (HA114)
-list <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32")
+ha114_ids <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32") # same mice as F1-F8 / S1-S8
 meta <- readRDS("r_out/meta_microbiome.RDS") %>%
   dplyr::select(ID, MouseID, Age_weeks, Group) %>%
-  filter(ID %in% list)
+  filter(ID %in% ha114_ids)
 dim(meta)
 
 mb_raw <- readRDS("r_out/microbiome_filtered.RDS") #only as rel abundance, not log10-transformed; low abundance removed
@@ -98,13 +85,13 @@ mtblts_fec <- mtblts_fec %>%
   tibble::rownames_to_column(var = "ID") %>%
   filter(!ID %in% c("F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16")) %>%
   tibble::column_to_rownames(var = "ID")
-rownames(mtblts_fec) <- list[match(rownames(mtblts_fec), paste0("F", seq_along(list)))] #match the IDs for the metabolites
+rownames(mtblts_fec) <- ha114_ids[match(rownames(mtblts_fec), paste0("F", seq_along(ha114_ids)))] #match the IDs for the metabolites
 head(mtblts_fec)
 dim(mtblts_fec)
 # Select metabolite columns: exclude placeholder columns (X\d+, ID, F_id)
 metabolites_fec <- colnames(mtblts_fec)[!grepl("^X\\d+$|^ID$|^F_id$", colnames(mtblts_fec))]
 
-# Merge the mb dataframe with the pathways dataframe
+# Merge the microbiome and metabolite data
 mtblts_fec$ID <- rownames(mtblts_fec)
 merged_df <- mb_subset %>%
   right_join(mtblts_fec, by = "ID") %>%
@@ -134,7 +121,6 @@ qval_matrix <- correlations_filtered %>%
 
 # Define color scheme
 col_fun_fec <- circlize::colorRamp2(c(-1, 0, 1), c("#8DA0CB", "white", "#FC8D62"))
-wrapped_labels <- wrap_label(rownames(corr_matrix), width = 100)
 
 # Create the ComplexHeatmap with transposed matrix
 heatmap_bugs_metabol_feces <- Heatmap(
@@ -167,13 +153,9 @@ heatmap_bugs_metabol_feces <- Heatmap(
   height = unit(nrow(corr_matrix) * 7, "mm")
 )
 
-print(heatmap_bugs_metabol_feces)
-
-lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***","****"), type = "points", 
-                       labels = c("<0.05", "<0.01", "<0.001", "<0.001"),
+lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***"), type = "points",
+                       labels = c("<0.05", "<0.01", "<0.001"),
                        legend_gp = gpar(fontsize = 8))
-heatmap_anno_fec_metab <- draw(heatmap_bugs_metabol_feces, annotation_legend_list = list(lgd_sig_metab))
-
 heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces, 
   annotation_legend_list = list(lgd_sig_metab),
@@ -185,7 +167,7 @@ ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28.png",
        width = 17, height = 20, limitsize = FALSE, bg = "white")
 
 #----------------------------------------------------------------------------
-# Subsetting the heatmap
+# Subset of the fecal heatmap: 15 left- and rightmost microbes (Figure 6E)
 #----------------------------------------------------------------------------
 
 pdf(NULL)
@@ -237,10 +219,6 @@ heatmap_bugs_metabol_feces_subset <- Heatmap(
   height = unit(nrow(corr_sub) * 7, "mm")
 )
 
-print(heatmap_bugs_metabol_feces_subset)
-
-heatmap_anno_fec_metab_sub <- draw(heatmap_bugs_metabol_feces_subset, annotation_legend_list = list(lgd_sig_metab))
-
 heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces_subset, 
   annotation_legend_list = list(lgd_sig_metab),
@@ -252,7 +230,7 @@ ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28_subse
        width = 13, height = 17, limitsize = FALSE, bg = "white")
 
 #----------------------------------------------------------------------------
-# 2. Correlation between microbiome and serum metabolites // Only week 28 data
+# 2. Correlation between microbiome and serum metabolites (Figure 6F)
 #----------------------------------------------------------------------------
 
 mb_raw <- readRDS("r_out/microbiome_filtered.RDS") #only as rel abundance, not log10-transformed; low abundance removed
@@ -274,7 +252,7 @@ mtblts_ser <- mtblts_ser %>%
   tibble::rownames_to_column(var = "ID") %>%
   filter(! ID %in% c("S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16")) %>%
   tibble::column_to_rownames(var = "ID")
-rownames(mtblts_ser) <- list[match(rownames(mtblts_ser), paste0("S", seq_along(list)))] #match the IDs for the metabolites
+rownames(mtblts_ser) <- ha114_ids[match(rownames(mtblts_ser), paste0("S", seq_along(ha114_ids)))] #match the IDs for the metabolites
 mtblts_ser <- mtblts_ser %>%
   filter(!rownames(.) == "L29")  # L29 outlier
 head(mtblts_ser)
@@ -282,7 +260,7 @@ dim(mtblts_ser)
 # Select metabolite columns: exclude placeholder columns (X\d+, ID, F_id)
 metabolites_ser <- colnames(mtblts_ser)[!grepl("^X\\d+$|^ID$|^F_id$", colnames(mtblts_ser))]
 
-# Merge the mb dataframe with the pathways dataframe
+# Merge the microbiome and metabolite data
 mtblts_ser$ID <- rownames(mtblts_ser)
 merged_df_ser <- mb_subset_ser %>%
   right_join(mtblts_ser, by = "ID") %>%
@@ -344,13 +322,9 @@ heatmap_bugs_metabol_ser <- Heatmap(
   width = unit(ncol(corr_matrix_ser) * 8, "mm"),
   height = unit(nrow(corr_matrix_ser) * 12, "mm")
 )
-heatmap_bugs_metabol_ser
-
-lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***","****"), type = "points", 
-                       labels = c("<0.05", "<0.01", "<0.001", "<0.001"),
+lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***"), type = "points",
+                       labels = c("<0.05", "<0.01", "<0.001"),
                        legend_gp = gpar(fontsize = 8))
-heatmap_anno_ser_metab <- draw(heatmap_bugs_metabol_ser, annotation_legend_list = list(lgd_sig_metab))
-
 heatmap_grob_ser <- grid.grabExpr(draw(
   heatmap_bugs_metabol_ser, 
   annotation_legend_list = list(lgd_sig_metab),

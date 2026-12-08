@@ -1,13 +1,11 @@
-## Beta diversity based on Bray-Curtis ##
+## FMT donors (16S): beta diversity based on Bray-Curtis - Figure 3A-D ##
 
-# Set seets
 set.seed(1234)
 
 # Load Packages
 library(tidyverse)
 library(vegan)
 library(ggpubr)
-library(ggsci)
 
 # Theme function
 theme_Publication <- function(base_size=14, base_family="sans") {
@@ -42,9 +40,12 @@ theme_Publication <- function(base_size=14, base_family="sans") {
   
 }
 
-# Load data from QIIME2
-meta <- read_tsv("../data/metadata.tsv")
-dat <- read_tsv("../data/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
+out_dir <- "r_out/fmt_donor"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Load data from QIIME2 (core metrics, rarefied to 15,350 reads)
+meta <- read_tsv("data/data_2/metadata_16s.tsv")
+dat <- read_tsv("data/data_2/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
 
 # Clean data
 dist_mat <- as.matrix(column_to_rownames(dat, var = names(dat)[1]))
@@ -69,8 +70,7 @@ run_permanova <- function(dist_mat, meta, group_var) {
   list(r2 = permanova$R2[1], p_raw = permanova$`Pr(>F)`[1])
 }
 
-# Helper: run PCoA and produce a plot, given a (possibly FDR-adjusted) p-value
-# Helper: run PCoA and produce a plot, given a named vector of colors
+# Helper: run PCoA and produce a plot, given an (FDR-adjusted) p-value and named colors
 plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val, palette) {
   ids <- rownames(meta)
   sub <- subset_dist(dist_mat, meta, ids)
@@ -157,16 +157,16 @@ p_grouped <- p_grouped +
   guides(color = guide_legend(nrow = 2, byrow = TRUE))
 print(p_grouped)
 
-# Plot 5: Combine Plots 1-3
+# Plot 5: Combine Plots 1-4
 p_bray_all <- ggarrange(p_genotype, p_sex_wt, p_sex_tdp43, p_grouped, nrow = 1, align = "hv")
 print(p_bray_all)
 
 # Save the plots
-ggsave("../r_out/bray_pcoa_geno.tif", p_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_all_new_col.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
+ggsave("r_out/fmt_donor/bray_pcoa_geno.tif", p_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_all_new_col.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
 
 # ==============================================================================
 # End

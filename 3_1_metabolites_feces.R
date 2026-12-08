@@ -1,15 +1,11 @@
-# Clean metabolomics data HA-114 // FECES data from CMRF
+# Fecal metabolomics HA-114 vs water - Figure 6A-B, Supplementary Fig. 21, Supplementary Table 6
+# Samples F1-F8: HA-114-treated (week 28); F9-F16: water-treated (week 21)
 
 ## Load libraries
 library(tidyverse)
 library(rio)
-library(forcats)
-library(dplyr)
 library(ggsci)
-library(ggpubr)
 library(vegan)
-library(mixOmics)
-library(patchwork)
 library(ComplexHeatmap)
 library(circlize)
 
@@ -59,73 +55,54 @@ replace_zeros <- function(df) {
   out
 }
 
-# Function to calculate correlations and identify significant ones
-correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
-  library(Hmisc)
-  mat <- as.matrix(merged_df[, c(bugs, metabolites)])
-  res <- rcorr(mat, type = "spearman")
-  r <- res$r[bugs, metabolites, drop = FALSE]
-  p <- res$P[bugs, metabolites, drop = FALSE]
-  r_df <- as.data.frame(as.table(r), responseName = "Correlation") %>%
-    rename(Bug = Var1, Metabolites = Var2)
-  p_df <- as.data.frame(as.table(p), responseName = "P.value") %>%
-    rename(Bug = Var1, Metabolites = Var2)
-  left_join(r_df, p_df, by = c("Bug", "Metabolites"))
+dir.create("r_out_metabolites_feces", showWarnings = FALSE)
+
+#----------------------------------------------------------------------------
+# 1. Data
+#----------------------------------------------------------------------------
+# The processed data (median-normalized, zeros replaced, log10) are in
+# data/metabolomics_feces/. If the raw CMRF exports are placed in that folder,
+# they are processed again here instead.
+raw_meta <- "data/metabolomics_feces/meta_metabolites_feces.xlsx"
+raw_data <- "data/metabolomics_feces/data_metabolites_feces.xlsx"
+
+if (file.exists(raw_meta) && file.exists(raw_data)) {
+  df_fec <- rio::import(raw_meta) %>%
+    dplyr::select(SampleID, Group) %>%
+    mutate(Group = case_when(str_detect(Group, "HA-114") ~ "HA-114-treated",
+                             str_detect(Group, "Control") ~ "Water-treated",
+                             .default = NA))
+
+  met_fec <- rio::import(raw_data) %>%
+    mutate(compound = str_remove(compound, "-->.*"))
+  IDs <- colnames(met_fec)[2:ncol(met_fec)]
+  rownames(met_fec) <- met_fec$compound
+  met_fec$compound <- NULL
+
+  # Normalize each sample by its median, replace non-detects, log10-transform
+  met_fec <- met_fec %>%
+    mutate(across(everything(), ~ as.numeric(.x) / median(as.numeric(.x), na.rm = TRUE)))
+  met_fec <- replace_zeros(met_fec)
+  met_fec <- apply(t(met_fec), 2, function(x) log10(as.numeric(x)))
+  met_fec <- as.data.frame(met_fec)
+  rownames(met_fec) <- IDs
+} else {
+  df_fec <- readRDS("data/metabolomics_feces/metadata_feces.RDS")
+  met_fec <- readRDS("data/metabolomics_feces/metabolomics_feces.RDS")
 }
+dim(met_fec) # 16 samples, 137 compounds
+stopifnot(!anyNA(met_fec), setequal(rownames(met_fec), df_fec$SampleID))
 
-
-#----------------------------------------------------------------------------
-# 1. Cleaning up the data
-#----------------------------------------------------------------------------
-
-## Open metadata
-df_fec <- rio::import("../2_Data\ analysis/2_R/r_out_metabolites_feces/meta_metabolites_feces.xlsx") %>% 
-  dplyr::select(SampleID, Group) %>%
-  mutate(Group = case_when(str_detect(Group, "HA-114") ~ "HA-114-treated",
-                           str_detect(Group, "Control") ~ "Water-treated",
-                           .default = NA))
-summary(df_fec$Group)
+# Saved for 3_3 and 3_4
 saveRDS(df_fec, "r_out_metabolites_feces/metadata.RDS")
-df_fec <- readRDS("r_out_metabolites_feces/metadata.RDS")
-
-# Open metabolomics data
-met_fec <- rio::import("../2_Data\ analysis/2_R/r_out_metabolites_feces/data_metabolites_feces.xlsx") %>%
-  mutate(compound = str_remove(compound, "-->.*"))
-
-IDs <- colnames(met_fec)[2:ncol(met_fec)]
-rownames(met_fec) <- met_fec$compound
-met_fec$compound <- NULL
-dim(met_fec) #137 compounds and 16 samples
-
-# Normalize each sample by its median value before log10 transformation
-met_fec <- met_fec %>%
-  mutate(across(everything(), ~ as.numeric(.x) / median(as.numeric(.x), na.rm = TRUE)))
-
-met_fec <- replace_zeros(met_fec)
-
-met_fec <- apply(t(met_fec), 2, function(x) log10(as.numeric(x)))
-met_fec <- met_fec %>%
-  as.data.frame()
-rownames(met_fec) <- IDs
-head(met_fec)
-dim(met_fec) #137 compounds and 16 samples
-any(sapply(met_fec, function(x) sum(is.na(x))))
-sapply(met_fec, function(x) sd(x))
 saveRDS(met_fec, "r_out_metabolites_feces/metabolomics_feces.RDS")
 
-met_fec <- readRDS("r_out_metabolites_feces/metabolomics_feces.RDS")
-df_fec %>%  filter(SampleID %in% rownames(met_fec))
-
 #----------------------------------------------------------------------------
-# 2. PCA and PLS-DA
+# 2. PCA with PERMANOVA (Figure 6A)
 #----------------------------------------------------------------------------
-# Opening data files #
-meta_fec <- readRDS("r_out_metabolites_feces/metadata.RDS") %>%
+meta_fec <- df_fec %>%
   rename(ID = SampleID) %>%
   mutate(Group = fct_rev(Group))
-meta_fec %>% filter(!ID == "F14")
-
-met_fec <- readRDS("r_out_metabolites_feces/metabolomics_feces.RDS")
 
 # PCA plot metabolites #
 met_fec_subset <- met_fec %>% 
@@ -137,6 +114,7 @@ dim(met_fec_subset)
 met_fec_subset <- as.matrix(met_fec_subset)
 set.seed(112)
 pca_fec <- prcomp(met_fec_subset, center = TRUE, scale = TRUE)
+write.csv(pca_fec$rotation[, 1:5], "r_out_metabolites_feces/pca_loadings_noF14.csv") # Supplementary Table 6
 df_fec <- as.data.frame(pca_fec$x[, 1:5])
 summary(pca_fec)
 pc1_ev_fec <- round(summary(pca_fec)$importance[2,1] * 100, 2)
@@ -182,117 +160,16 @@ print(adonis_group_fec)
                                  ", p = ", round(`Pr(>F)`, 3))),
               hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
 
-ggsave("r_out_metabolites_feces/pca_feces_no14.png", device = "png", width = 6, height = 6, dpi = 300)
+ggsave("r_out_metabolites_feces/pca_feces_noF14.png", pca_fec, device = "png", width = 6, height = 6, dpi = 300)
 
-
-# PLS-DA plot metabolites #
-set.seed(112)
-plsda_fec <- mixOmics::plsda(met_fec_subset, metadata_fec$Group, ncomp = 2)
-
-
-# Run Permutation Test for P-Value #
-# Note: Using Balanced Error Rate (BER) to calculate the real and permuted performance
-real_perf <- mixOmics::perf(plsda_fec, validation = "Mfold", folds = 5, nrepeat = 10, dist = "max.dist")
-real_error <- real_perf$error.rate$BER["comp2", "max.dist"]
-
-n_permutations <- 999 
-perm_errors <- numeric(n_permutations)
-
-for (i in 1:n_permutations) {
-  Y_perm <- sample(metadata_fec$Group) 
-  tmp_model <- mixOmics::plsda(met_fec_subset, Y_perm, ncomp = 2)
-  tmp_perf <- tryCatch({
-    mixOmics::perf(tmp_model, validation = "Mfold", folds = 5, nrepeat = 1, dist = "max.dist")
-  }, error = function(e) NULL)
-  if (!is.null(tmp_perf)) {
-    available_comps <- rownames(tmp_perf$error.rate$BER)
-    
-    if ("Comp 2" %in% available_comps) {
-      perm_errors[i] <- tmp_perf$error.rate$BER["Comp 2", "max.dist"]
-    } else {
-      perm_errors[i] <- tmp_perf$error.rate$BER[nrow(tmp_perf$error.rate$BER), "max.dist"]
-    }
-  } else {
-    perm_errors[i] <- NA # Assign NA if the entire cross-validation failed
-  }
-}
-
-# Empirical p-value: how often does random chance yield a lower/equal error rate?
-p_value <- sum(perm_errors <= real_error) / n_permutations
-p_label <- if (p_value == 0) paste0("p < ", 1/n_permutations) else paste0("p = ", round(p_value, 4))
-
-# Build Dataframe for Plotting #
-df_plsda_fec <- as.data.frame(plsda_fec$variates$X[, 1:2])
-names(df_plsda_fec) <- c("Comp1", "Comp2")
-
-comp1_ev_fec <- round(plsda_fec$prop_expl_var$X[1] * 100, 2)
-comp2_ev_fec <- round(plsda_fec$prop_expl_var$X[2] * 100, 2)
-
-# Cleaner row matching using metadata directly
-df_plsda_fec$ID <- rownames(df_plsda_fec)
-df_plsda_fec$Group <- metadata_fec$Group[match(df_plsda_fec$ID, metadata_fec$ID)] 
-df_plsda_fec <- df_plsda_fec %>% arrange(Group)
-
-# Generate ggplot with P-Value Subtitle #
-(p_plsda_fec <- ggplot(df_plsda_fec, aes(x=Comp1, y=Comp2, color=Group)) +
-    stat_ellipse(geom = "polygon", aes(fill = Group, color = Group), alpha = 0.3) +
-    geom_point(size = 5) +
-    ggtitle('PLS-DA serum metabolites') +
-    # Appends the validation metrics clearly below the title
-    labs(
-      subtitle = paste0(p_label),
-      x = str_c('Component 1 ', comp1_ev_fec, '%'), 
-      y = str_c('Component 2 ', comp2_ev_fec, '%')
-    ) +
-    scale_color_manual(values = pal_nejm()(2)[c(2,1)]) +
-    scale_fill_manual(values = pal_nejm()(2)[c(2,1)]) +
-    theme_minimal() +
-    theme_Publication() +
-    theme(legend.title = element_blank()))
-
-
-ggsave("r_out_metabolites_feces/plsda_noF14.pdf", width = 6, height = 6)
 
 #----------------------------------------------------------------------------
-# 3. PLS-DA VIP scores lollipop
+# 3. Wilcoxon tests and heatmap (Figure 6B, Supplementary Table 6)
 #----------------------------------------------------------------------------
-
-vip_fec <- mixOmics::vip(plsda_fec)
-vip_df_fec <- as.data.frame(vip_fec) %>%
-  rownames_to_column("metabolite") %>%
-  dplyr::select(metabolite, VIP = comp1) %>%
-  arrange(desc(VIP)) %>%
-  slice_head(n = 20)
-
-# Wilcoxon p-value per VIP metabolite (Water vs HA114), used for lollipop point size
-wilcox_vip_fec <- map_dfr(vip_df_fec$metabolite, function(m) {
-  df_m <- tibble(value = met_fec_subset[, m], Group = metadata_fec$Group)
-  test <- wilcox.test(value ~ Group, data = df_m)
-  tibble(metabolite = m, p_value = test$p.value)
-})
-vip_df_fec <- vip_df_fec %>%
-  left_join(wilcox_vip_fec, by = "metabolite") %>%
-  mutate(metabolite = factor(metabolite, levels = metabolite[order(VIP)]))
-
-(vip_fec <- ggplot(vip_df_fec, aes(x = metabolite, y = VIP)) +
-    geom_segment(aes(xend = metabolite, y = 0, yend = VIP), color = "grey60") +
-    geom_point(aes(size = -log10(p_value)), color = pal_nejm()(6)[3]) +
-    geom_hline(yintercept = 1, linetype = "dashed", color = "grey40") +
-    coord_flip() +
-    ggtitle('PLS-DA VIP scores') +
-    labs(x = NULL, y = "VIP score", size = "-log10(p)") +
-    theme_Publication() +
-    theme(legend.position = "right"))
-
-ggsave("r_out_metabolites_feces/plsda_vip.pdf", vip_fec, width = 6, height = 6)
-
-#----------------------------------------------------------------------------
-# 4. Heatmap
-#----------------------------------------------------------------------------
-# Load data
-met_fec_sub <- readRDS("r_out_metabolites_feces/metabolomics_feces.RDS") %>%
-  as.data.frame() %>%   
-  rownames_to_column(var = "SampleID") %>% 
+# F14 is excluded as an outlier (outside the 95% ellipse in the PCA)
+met_fec_sub <- met_fec %>%
+  as.data.frame() %>%
+  rownames_to_column(var = "SampleID") %>%
   filter(!SampleID == "F14") %>%
   column_to_rownames(var = "SampleID")
 meta_fec_sub <- readRDS("r_out_metabolites_feces/metadata.RDS") %>%
@@ -410,7 +287,7 @@ draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
 dev.off()
 
 #----------------------------------------------------------------------------
-# 5. Boxplots for significant metabolites
+# 4. Boxplots for significant metabolites (Supplementary Fig. 21)
 #----------------------------------------------------------------------------
 
 # Boxplots for all metabolites with a significant (BH-adjusted) q-value
