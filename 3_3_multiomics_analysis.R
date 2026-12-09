@@ -56,6 +56,82 @@ GROUP_COLORS <- setNames(c(pal_nejm()(2)[2], pal_nejm()(2)[1]), GROUP_LEVELS)
 N_TOP      <- 10    # top variables per PLS-DA dimension and block
 RHO_CUTOFF <- 0.3
 FDR_CUTOFF <- 0.05
+N_PERM     <- 9999L # label permutations for the module test
+
+#### Permutation test for the module group differences ####
+# The variables are selected by PLS-DA for separating the two groups, so the Wilcoxon
+# tests on module values are optimistic. To get a valid test, every label-dependent step
+# (PLS-DA selection -> correlations -> network -> Louvain -> module values -> Wilcoxon)
+# is repeated for shuffled group labels. The test statistic is the strongest module
+# difference, max(-log10 p) over modules.
+# - global p: how often a shuffled-label run gives a module difference at least as
+#   strong as the strongest observed one
+# - per-module p_perm: each observed module compared with the same max-statistic null
+#   (controls the family-wise error rate across modules)
+module_max_stat <- function(X, labels, louvain_seed) {
+  labels <- factor(labels, levels = GROUP_LEVELS)
+  top_variables <- imap_dfr(X, function(m, block) {
+    loadings <- plsda(m, labels, ncomp = 2)$loadings$X
+    map_dfr(1:2, function(comp) {
+      tibble(block = block, variable = rownames(loadings), importance = loadings[, comp]) %>%
+        slice_max(abs(importance), n = N_TOP)
+    })
+  }) %>% distinct(block, variable, .keep_all = TRUE)
+
+  selected <- pmap(top_variables, function(block, variable, ...) X[[block]][, variable]) %>%
+    setNames(paste(top_variables$block, top_variables$variable, sep = "|")) %>%
+    as.data.frame(check.names = FALSE) %>% as.matrix()
+
+  cor_res <- rcorr(selected, type = "spearman")
+  edges_sig <- which(upper.tri(cor_res$r), arr.ind = TRUE) %>%
+    as_tibble() %>%
+    mutate(from = colnames(selected)[row], to = colnames(selected)[col],
+           rho = cor_res$r[cbind(row, col)], p = cor_res$P[cbind(row, col)],
+           q = p.adjust(p, method = "BH")) %>%
+    filter(q < FDR_CUTOFF, abs(rho) > RHO_CUTOFF)
+  if (nrow(edges_sig) == 0) return(0)  # no network, so no module can differ
+
+  g <- graph_from_data_frame(edges_sig %>% dplyr::select(from, to, rho), directed = FALSE)
+  set.seed(louvain_seed)
+  modules <- as.integer(membership(cluster_louvain(g, weights = abs(E(g)$rho))))
+  module_p <- map_dbl(unique(modules), function(mod) {
+    module_data <- selected[, V(g)$name[modules == mod], drop = FALSE]
+    w <- prcomp(module_data, scale. = TRUE)$rotation[, 1]
+    if (w[which.max(abs(w))] < 0) w <- -w
+    score <- as.numeric(scale(module_data) %*% w)
+    wilcox.test(score ~ labels, exact = FALSE)$p.value
+  })
+  max(-log10(module_p))
+}
+
+run_module_permutation <- function(X, Y, module_stats, dataset, out_dir, seed) {
+  # The function must reproduce the observed analysis with the true labels
+  observed_stat <- max(-log10(module_stats$p))
+  stopifnot(isTRUE(all.equal(module_max_stat(X, Y, louvain_seed = 112), observed_stat)))
+
+  set.seed(seed)
+  shuffled <- replicate(N_PERM, sample(as.character(Y)), simplify = FALSE)
+  null_stats <- map_dbl(seq_len(N_PERM), function(i) module_max_stat(X, shuffled[[i]], seed + i))
+
+  summary <- tibble(
+    dataset = dataset,
+    n_water = sum(Y == GROUP_LEVELS[1]),
+    n_ha114 = sum(Y == GROUP_LEVELS[2]),
+    n_permutations = N_PERM,
+    observed_modules = nrow(module_stats),
+    observed_min_module_p = min(module_stats$p),
+    permutations_at_least_as_extreme = sum(null_stats >= observed_stat - 1e-12),
+    permutations_without_network = sum(null_stats == 0),
+    global_p_perm = (1 + sum(null_stats >= observed_stat - 1e-12)) / (N_PERM + 1)
+  )
+  write.csv(summary, file.path(out_dir, "modules_permutation_summary.csv"), row.names = FALSE)
+  write.csv(tibble(permutation = seq_len(N_PERM), max_minus_log10_p = null_stats),
+            file.path(out_dir, "modules_permutation_null.csv"), row.names = FALSE)
+  print(summary)
+
+  module_stats %>%
+    mutate(p_perm = map_dbl(p, \(x) (1 + sum(null_stats >= -log10(x) - 1e-12)) / (N_PERM + 1)))
+}
 
 #### 1. Match metagenomics and fecal samples ####
 # Same 16 mice: metagenomics L25-L32 / L49-L56 = fecal F1-F16
@@ -156,6 +232,7 @@ module_stats <- module_values %>%
   summarise(p = wilcox.test(value ~ group, exact = FALSE)$p.value, .groups = "drop") %>%
   mutate(q = p.adjust(p, method = "BH"),
          label = paste0("Module ", module, "\nq = ", signif(q, 2)))
+module_stats <- run_module_permutation(X, Y, module_stats, "feces", OUT_DIR, seed = 20261008)
 write.csv(module_stats, file.path(OUT_DIR, "modules_group_tests.csv"), row.names = FALSE)
 write.csv(module_weights %>% mutate(block = str_extract(variable, "^[^|]+"),
                                     variable = str_remove(variable, "^[^|]+\\|")),
@@ -345,6 +422,7 @@ module_stats <- module_values %>%
   summarise(p = wilcox.test(value ~ group, exact = FALSE)$p.value, .groups = "drop") %>%
   mutate(q = p.adjust(p, method = "BH"),
          label = paste0("Module ", module, "\nq = ", signif(q, 2)))
+module_stats <- run_module_permutation(X, Y, module_stats, "serum", OUT_DIR, seed = 20261009)
 write.csv(module_stats, file.path(OUT_DIR, "modules_group_tests.csv"), row.names = FALSE)
 write.csv(module_weights %>% mutate(block = str_extract(variable, "^[^|]+"),
                                     variable = str_remove(variable, "^[^|]+\\|")),
