@@ -252,7 +252,7 @@ stat <- rio::import("data/sample_statistics.tsv")
 rownames(cayman) <- cayman$family
 cayman$family <- NULL
 cayman[is.na(cayman)] <- 0
-cayman <- log10(cayman + 1)
+# No log transformation here: the CLR below is already a log-ratio transformation of the cpm
 cayman <- as.data.frame(t(as.matrix(cayman)))
 cayman$sampleID <- rownames(cayman)
 
