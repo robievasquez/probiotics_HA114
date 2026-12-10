@@ -106,6 +106,14 @@ p_sex_tdp43_raw <- run_wilcox(sha_tdp43, "Sex")
 
 p_adj <- p.adjust(c(p_genotype_raw, p_sex_wt_raw, p_sex_tdp43_raw), method = "fdr")
 
+alpha_res <- tibble(
+  comparison = c("Genotype (all donors)", "Sex within WT", "Sex within TDP43"),
+  p = c(p_genotype_raw, p_sex_wt_raw, p_sex_tdp43_raw),
+  q = p_adj
+)
+print(alpha_res)
+write.csv(alpha_res, file.path(out_dir, "shannon_wilcoxon_results.csv"), row.names = FALSE)
+
 # Plot 1: Genotype (WT vs TDP43), all samples
 p_shannon_genotype <- plot_shannon(sha, "Genotype", "Shannon diversity (WT vs TDP43)", p_adj[1], pal_genotype)
 print(p_shannon_genotype)
@@ -118,8 +126,8 @@ print(p_shannon_sex_wt)
 p_shannon_sex_tdp43 <- plot_shannon(sha_tdp43, "Sex", "Shannon diversity (TDP43 Male vs TDP43 Female)", p_adj[3], pal_sex_tdp)
 print(p_shannon_sex_tdp43)
 
-# Plot 4: Combine Plots
-p_shannon_all <- ggarrange(p_shannon_genotype, p_shannon_sex_tdp43, p_shannon_sex_wt, 
+# Plot 4: Combine Plots (same panel order as Figure 3A-C: genotype, WT, TDP43)
+p_shannon_all <- ggarrange(p_shannon_genotype, p_shannon_sex_wt, p_shannon_sex_tdp43,
                            nrow = 1)
 print(p_shannon_all)
 
