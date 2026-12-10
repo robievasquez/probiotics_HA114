@@ -16,12 +16,15 @@ lowcountids <- meta$ID[which(meta$LowCount == TRUE)]
 saveRDS(meta, "r_out/meta_microbiome.RDS")
 write.csv(meta, "r_out/meta_microbiome.csv")
 
-# Tidy bracken table: species level, host reads removed, relative abundance in %
+# Tidy bracken table: species level, host reads and contaminants removed,
+# relative abundance in %. Ralstonia is a common reagent/kit contaminant; here it
+# is found only in samples L9-L24 (one processing batch).
 tab <- rio::import("data/combined_brackenoutput.txt")
 tab <- tab %>%
   dplyr::select(name, taxonomy_lvl, contains("_frac")) %>%
   filter(taxonomy_lvl == "S") %>%
   filter(!name %in% c("Homo sapiens", "Mus musculus")) %>%
+  filter(!str_detect(name, "^Ralstonia ")) %>%
   dplyr::select(-taxonomy_lvl) %>%
   mutate(across(contains("_frac"), ~ (.x / sum(.x)) * 100)) %>%
   rename_with(~ str_remove(., ".tsv_frac"), 2:ncol(.))
