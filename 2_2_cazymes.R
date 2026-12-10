@@ -231,7 +231,7 @@ pdf_li_wk21_caz  <- make_wx_plotdf(li_wk21_caz,  "Higher in HA-114-treated", "Hi
 # Combine 5, 14 and 21
 p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz,p_li_wk14_caz, p_li_wk21_caz, nrow = 3, common.legend = TRUE, legend = "bottom")
 print(p_li_wk5_14_21_caz)
-ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda/linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png")
+ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda/linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
 # 2. Lineplots for GH78 and GH106 (Supplementary Fig. 19)
@@ -394,7 +394,7 @@ line_plots_group <- annotate_figure(line_plots_group,
 print(line_plots_group)
 
 ggsave("r_out/cazymes/GH78_GH106_lineplots.png", line_plots_group, width = 12, height = 6,
-       device = "png", dpi = 300)
+       device = "png", bg = "white", dpi = 300)
 
 
 #----------------------------------------------------------------------------

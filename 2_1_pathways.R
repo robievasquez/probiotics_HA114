@@ -173,7 +173,7 @@ p_li_wk14_path <- wx_volcano_path(pdf_li_wk14_path, "Pathways: HA-114 vs Water (
 p_li_wk21_path <- wx_volcano_path(pdf_li_wk21_path, "Pathways: HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water)", grp_colors)
 
 p_li_wk5_14_21_path <- ggarrange(p_li_wk5_path, p_li_wk14_path, p_li_wk21_path, nrow = 3, common.legend = TRUE, legend = "bottom")
-ggsave(p_li_wk5_14_21_path, filename = "r_out/pathway/linda/linda_wk5_14_21_volcano.png", width = 5, height = 12, dpi = 300, device = "png")
+ggsave(p_li_wk5_14_21_path, filename = "r_out/pathway/linda/linda_wk5_14_21_volcano.png", width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
 # END

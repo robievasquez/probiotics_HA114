@@ -162,7 +162,7 @@ print(adonis_group_ser)
                                  ", p = ", round(`Pr(>F)`, 3))),
               hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
 
-ggsave("r_out_metabolites_serum/pca_serum_noS5.png", pca_ser, width = 6, height = 6, device = "png", dpi = 300, units = "in")
+ggsave("r_out_metabolites_serum/pca_serum_noS5.png", pca_ser, width = 6, height = 6, device = "png", bg = "white", dpi = 300, units = "in")
 
 
 #----------------------------------------------------------------------------
@@ -325,7 +325,7 @@ qval_labels_ser_sub <- wilcox_results_ser_sub %>%
           legend.title = element_blank(),
           legend.position = "bottom"))
 
-ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.png", box_sig_ser_sub, width = 12, height = 6, device = "png", dpi = 300)
+ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.png", box_sig_ser_sub, width = 12, height = 6, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END

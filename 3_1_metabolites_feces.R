@@ -160,7 +160,7 @@ print(adonis_group_fec)
                                  ", p = ", round(`Pr(>F)`, 3))),
               hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
 
-ggsave("r_out_metabolites_feces/pca_feces_noF14.png", pca_fec, device = "png", width = 6, height = 6, dpi = 300)
+ggsave("r_out_metabolites_feces/pca_feces_noF14.png", pca_fec, device = "png", bg = "white", width = 6, height = 6, dpi = 300)
 
 
 #----------------------------------------------------------------------------
@@ -327,7 +327,7 @@ qval_labels_fec_sub <- wilcox_results_fec_sub %>%
           legend.title = element_blank(),
           legend.position = "bottom"))
 
-ggsave("r_out_metabolites_feces/boxplots_sig_metabolites_noF14.png", box_sig_fec_sub, width = 10, height = 12, device = "png", dpi = 300)
+ggsave("r_out_metabolites_feces/boxplots_sig_metabolites_noF14.png", box_sig_fec_sub, width = 10, height = 12, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END
