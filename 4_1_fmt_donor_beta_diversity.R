@@ -76,11 +76,11 @@ run_permanova <- function(dist_mat, meta, rhs, label) {
     transmute(comparison = label, term, df = Df, R2, F, p = `Pr(>F)`)
 }
 
-# Helper: format a q-value for the plot subtitle (smallest possible p = 1e-4)
-fmt_q <- function(q) ifelse(q < 0.001, "q < 0.001", paste0("q = ", round(q, 3)))
+# Helper: format a p-value for the plot subtitle (smallest possible p = 1e-4)
+fmt_p <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", round(p, 3)))
 
-# Helper: run PCoA and produce a plot, given an FDR-adjusted p-value (q) and named colors
-plot_pcoa <- function(dist_mat, meta, group_var, title, r2, q_val, palette) {
+# Helper: run PCoA and produce a plot, given a PERMANOVA p-value and named colors
+plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val, palette) {
   ids <- rownames(meta)
   sub <- subset_dist(dist_mat, meta, ids)
   
@@ -105,7 +105,7 @@ plot_pcoa <- function(dist_mat, meta, group_var, title, r2, q_val, palette) {
     theme(legend.text = element_text(size = 14)) +
     labs(
       title = title,
-      subtitle = paste0("R² = ", round(r2, 3), ", ", fmt_q(q_val)),
+      subtitle = paste0("R² = ", round(r2, 3), ", ", fmt_p(p_val)),
       x = paste0("PCo1 (", var_explained[1], "%)"),
       y = paste0("PCo2 (", var_explained[2], "%)")
     )
@@ -140,43 +140,40 @@ meta_grouped <- meta %>%
   mutate(Group = factor(paste(Genotype, Sex),
                         levels = c("WT Male", "WT Female", "TDP43 Male", "TDP43 Female")))
 
-# Run PERMANOVA for the 4 plotted comparisons, then FDR-correct the p-values together
+# Run PERMANOVA for the 4 plotted comparisons (no multiple-testing correction)
 pn <- bind_rows(
   run_permanova(dist_mat, meta, "Genotype", "Genotype (all donors)"),
   run_permanova(dist_mat, meta_wt, "Sex", "Sex within WT"),
   run_permanova(dist_mat, meta_tdp43, "Sex", "Sex within TDP43"),
   run_permanova(dist_mat, meta_grouped, "Group", "Four groups (genotype and sex)")
-) |>
-  mutate(q = p.adjust(p, method = "fdr"))
+)
 
-# Two-way PERMANOVA with the Genotype x Sex interaction (sequential terms).
-# Reported separately; not part of the FDR correction above.
-pn_interaction <- run_permanova(dist_mat, meta, "Genotype * Sex", "Two-way: Genotype * Sex") |>
-  mutate(q = NA_real_)
+# Two-way PERMANOVA with the Genotype x Sex interaction (sequential terms)
+pn_interaction <- run_permanova(dist_mat, meta, "Genotype * Sex", "Two-way: Genotype * Sex")
 
 permanova_res <- bind_rows(pn, pn_interaction)
 print(permanova_res)
 write.csv(permanova_res, file.path(out_dir, "permanova_results.csv"), row.names = FALSE)
 
 # Plot 1: Genotype (WT vs TDP43), all samples
-p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn$R2[1], pn$q[1], pal_genotype)
+p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn$R2[1], pn$p[1], pal_genotype)
 print(p_genotype)
 
 # Plot 2: Sex difference within WT
-p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "WT Male vs WT Female Donors", pn$R2[2], pn$q[2], pal_sex_wt)
+p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "WT Male vs WT Female Donors", pn$R2[2], pn$p[2], pal_sex_wt)
 print(p_sex_wt)
 
 # Plot 3: Sex difference within TDP43
-p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn$R2[3], pn$q[3], pal_sex_tdp)
+p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn$R2[3], pn$p[3], pal_sex_tdp)
 print(p_sex_tdp43)
 
 # Plot 4: Genotype and sex groups (four-group PERMANOVA; interaction term added to the subtitle)
 int_row <- filter(pn_interaction, term == "Genotype:Sex")
-p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn$R2[4], pn$q[4], pal_grouped)
+p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn$R2[4], pn$p[4], pal_grouped)
 p_grouped <- p_grouped +
-  labs(subtitle = paste0("R² = ", round(pn$R2[4], 3), ", ", fmt_q(pn$q[4]),
+  labs(subtitle = paste0("R² = ", round(pn$R2[4], 3), ", ", fmt_p(pn$p[4]),
                          "\nGenotype × Sex: R² = ", round(int_row$R2, 3),
-                         ", p = ", signif(int_row$p, 2))) +
+                         ", ", fmt_p(int_row$p))) +
   guides(color = guide_legend(nrow = 2, byrow = TRUE))
 print(p_grouped)
 
