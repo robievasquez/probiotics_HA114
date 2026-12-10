@@ -77,7 +77,7 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 6) {
     ungroup()
 }
 
-wx_volcano <- function(plot_df, title, xlab, col_vals) {
+wx_volcano <- function(plot_df, title, xlab, col_vals, x_lim = NULL) {
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
     geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") + 
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
@@ -95,6 +95,8 @@ wx_volcano <- function(plot_df, title, xlab, col_vals) {
       seed = 1234
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
+    scale_x_continuous(limits = x_lim) +
+    scale_y_continuous(expand = expansion(mult = c(0.05, 0.2))) + # room for labels at the top
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
     theme_Publication()
 }
@@ -193,9 +195,11 @@ pdf_ha114_wk14 <- make_wx_plotdf(li_ha114_wk14, "Higher in Week 14", "Higher in 
 pdf_ha114_wk21 <- make_wx_plotdf(li_ha114_wk21, "Higher in Week 21", "Higher in Week 5")
 pdf_ha114_wk28 <- make_wx_plotdf(li_ha114_wk28, "Higher in Week 28", "Higher in Week 5")
 
-p_ha114_wk14 <- wx_volcano(pdf_ha114_wk14, "HA114-treated: Week 5 vs 14", "log2FC (Week 14 / 5)", grp_colors_2)
-p_ha114_wk21 <- wx_volcano(pdf_ha114_wk21, "HA114-treated: Week 5 vs 21", "log2FC (Week 21 / 5)", grp_colors_2)
-p_ha114_wk28 <- wx_volcano(pdf_ha114_wk28, "HA114-treated: Week 5 vs 28", "log2FC (Week 28 / 5)", grp_colors_2)
+# Same x-axis range in all three plots
+x_lim_ha114 <- range(c(pdf_ha114_wk14$diff, pdf_ha114_wk21$diff, pdf_ha114_wk28$diff), na.rm = TRUE)
+p_ha114_wk14 <- wx_volcano(pdf_ha114_wk14, "HA114-treated: Week 5 vs 14", "log2FC (Week 14 / 5)", grp_colors_2, x_lim_ha114)
+p_ha114_wk21 <- wx_volcano(pdf_ha114_wk21, "HA114-treated: Week 5 vs 21", "log2FC (Week 21 / 5)", grp_colors_2, x_lim_ha114)
+p_ha114_wk28 <- wx_volcano(pdf_ha114_wk28, "HA114-treated: Week 5 vs 28", "log2FC (Week 28 / 5)", grp_colors_2, x_lim_ha114)
 
 ggsave(p_ha114_wk14, filename = "r_out/linda_within/linda_ha114_wk14_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
 ggsave(p_ha114_wk21, filename = "r_out/linda_within/linda_ha114_wk21_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
