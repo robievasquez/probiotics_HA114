@@ -149,8 +149,14 @@ pn <- bind_rows(
 ) |>
   mutate(q = p.adjust(p, method = "fdr"))
 
-print(pn)
-write.csv(pn, file.path(out_dir, "permanova_results.csv"), row.names = FALSE)
+# Two-way PERMANOVA with the Genotype x Sex interaction (sequential terms).
+# Reported separately; not part of the FDR correction above.
+pn_interaction <- run_permanova(dist_mat, meta, "Genotype * Sex", "Two-way: Genotype * Sex") |>
+  mutate(q = NA_real_)
+
+permanova_res <- bind_rows(pn, pn_interaction)
+print(permanova_res)
+write.csv(permanova_res, file.path(out_dir, "permanova_results.csv"), row.names = FALSE)
 
 # Plot 1: Genotype (WT vs TDP43), all samples
 p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn$R2[1], pn$q[1], pal_genotype)
@@ -164,9 +170,13 @@ print(p_sex_wt)
 p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn$R2[3], pn$q[3], pal_sex_tdp)
 print(p_sex_tdp43)
 
-# Plot 4: Genotype and sex groups
+# Plot 4: Genotype and sex groups (four-group PERMANOVA; interaction term added to the subtitle)
+int_row <- filter(pn_interaction, term == "Genotype:Sex")
 p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn$R2[4], pn$q[4], pal_grouped)
 p_grouped <- p_grouped +
+  labs(subtitle = paste0("R² = ", round(pn$R2[4], 3), ", ", fmt_q(pn$q[4]),
+                         "\nGenotype × Sex: R² = ", round(int_row$R2, 3),
+                         ", p = ", signif(int_row$p, 2))) +
   guides(color = guide_legend(nrow = 2, byrow = TRUE))
 print(p_grouped)
 
