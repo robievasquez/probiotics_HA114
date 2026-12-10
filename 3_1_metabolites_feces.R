@@ -43,16 +43,33 @@ theme_Publication <- function(base_size=16, base_family="sans") {
     ))
 } 
 
-# Replace non-detect zeros (post median-normalization) with a single dataset-wide floor:
-# 1/20 of the smallest positive normalized value, matching MetaboAnalyst's missing value estimation
+# Replace non-detect zeros (post median-normalization) per metabolite: 1/20 of the
+# smallest positive normalized value of that metabolite. Rows are metabolites here.
 replace_zeros <- function(df) {
   m <- as.matrix(df)
-  floor_val <- min(m[m > 0], na.rm = TRUE) / 20
-  m[m == 0] <- floor_val
+  for (i in seq_len(nrow(m))) {
+    pos <- !is.na(m[i, ]) & m[i, ] > 0
+    stopifnot(any(pos)) # every metabolite is detected in at least one sample
+    m[i, !is.na(m[i, ]) & m[i, ] == 0] <- min(m[i, pos]) / 20
+  }
   out <- as.data.frame(m)
   colnames(out) <- colnames(df)
   rownames(out) <- rownames(df)
   out
+}
+
+# The processed RDS files have their non-detects at one dataset-wide floor (1/20 of
+# the smallest positive value in the whole dataset, then log10), so these cells
+# are the dataset minimum. Move them to the per-metabolite floor of replace_zeros():
+# 1/20 of the smallest detected value of that metabolite. Samples are rows here.
+per_metabolite_floor <- function(met_log10) {
+  m <- as.matrix(met_log10)
+  nd <- abs(m - min(m)) < 1e-9
+  for (j in which(colSums(nd) > 0)) {
+    stopifnot(any(!nd[, j]))
+    m[nd[, j], j] <- min(m[!nd[, j], j]) - log10(20)
+  }
+  as.data.frame(m)
 }
 
 dir.create("r_out_metabolites_feces", showWarnings = FALSE)
@@ -60,7 +77,7 @@ dir.create("r_out_metabolites_feces", showWarnings = FALSE)
 #----------------------------------------------------------------------------
 # 1. Data
 #----------------------------------------------------------------------------
-# The processed data (median-normalized, zeros replaced, log10) are in
+# The processed data (median-normalized, zeros replaced by one dataset-wide floor, log10) are in
 # data/metabolomics_feces/. If the raw CMRF exports are placed in that folder,
 # they are processed again here instead.
 raw_meta <- "data/metabolomics_feces/meta_metabolites_feces.xlsx"
@@ -89,6 +106,7 @@ if (file.exists(raw_meta) && file.exists(raw_data)) {
 } else {
   df_fec <- readRDS("data/metabolomics_feces/metadata_feces.RDS")
   met_fec <- readRDS("data/metabolomics_feces/metabolomics_feces.RDS")
+  met_fec <- per_metabolite_floor(met_fec)
 }
 dim(met_fec) # 16 samples, 137 compounds
 stopifnot(!anyNA(met_fec), setequal(rownames(met_fec), df_fec$SampleID))

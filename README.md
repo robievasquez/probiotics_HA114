@@ -79,10 +79,12 @@ data/
     └── metadata_16s.tsv                    # FMT donor sample metadata
 ```
 
-The metabolomics RDS files are already median-normalized, with non-detects
-replaced by 1/20 of the smallest positive value, and log10-transformed. If the
-raw CMRF exports (`data_metabolites_*.xlsx`, `meta_metabolites_*.xlsx`) are
-placed in the same folders, 3_1 and 3_2 redo these steps from the raw data.
+The metabolomics RDS files are already median-normalized and log10-transformed,
+with non-detects replaced by 1/20 of the smallest positive value in the whole
+dataset. 3_1 and 3_2 move these non-detects to 1/20 of the smallest detected
+value of each metabolite. If the raw CMRF exports (`data_metabolites_*.xlsx`,
+`meta_metabolites_*.xlsx`) are placed in the same folders, 3_1 and 3_2 redo
+all steps from the raw data, with the per-metabolite floor.
 
 ### Outputs
 
