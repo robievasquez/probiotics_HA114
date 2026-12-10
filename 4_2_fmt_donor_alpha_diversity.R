@@ -42,8 +42,8 @@ theme_Publication <- function(base_size=14, base_family="sans") {
 out_dir <- "r_out/fmt_donor"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-# Load data from QIIME2 (core metrics, rarefied to 15,350 reads)
-sha <- read_tsv("data/data_2/diversity/alpha_diversity/shannon_vector/metadata.tsv") %>%
+# Load data from QIIME 2 (core metrics of the SILVA ampliseq run, rarefied to 15,427 reads)
+sha <- read_tsv("data/qiime2_silva/diversity/alpha_diversity/shannon_vector/metadata.tsv") %>%
   slice(-1) %>% # drop the "#q2:types" row
   rename(ID = id) %>%
   mutate(

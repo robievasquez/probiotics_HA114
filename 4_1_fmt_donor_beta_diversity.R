@@ -43,9 +43,9 @@ theme_Publication <- function(base_size=14, base_family="sans") {
 out_dir <- "r_out/fmt_donor"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-# Load data from QIIME2 (core metrics, rarefied to 15,350 reads)
+# Load data from QIIME 2 (core metrics of the SILVA ampliseq run, rarefied to 15,427 reads)
 meta <- read_tsv("data/data_2/metadata_16s.tsv")
-dat <- read_tsv("data/data_2/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
+dat <- read_tsv("data/qiime2_silva/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
 
 # Clean data
 dist_mat <- as.matrix(column_to_rownames(dat, var = names(dat)[1]))

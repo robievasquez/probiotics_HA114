@@ -54,11 +54,10 @@ S9-S16; L49-L56).
 | [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R)               | Supplementary Fig. 8 (Shannon index)                                  |
 | [`4_3_fmt_donor_differential_abundance.R`](4_3_fmt_donor_differential_abundance.R) | Figure 3E-F (LinDA genotype and sex within TDP43)                     |
 
-4_1 and 4_2 use the QIIME 2 diversity outputs of the first ampliseq run
-(`data/data_2`, rarefied to 15,350 reads). The PERMANOVAs are seeded and use
-9,999 permutations. 4_3 uses the ASV table and SILVA taxonomy of a second
-ampliseq run (`data/dada2_phyloseq_silva.rds`). The two runs share 1,537
-ASVs. The 65 ASVs found only in the first run hold about 0.01% of its reads.
+All three scripts use the ampliseq run with SILVA taxonomy: 4_1 and 4_2 its
+QIIME 2 diversity outputs (`data/qiime2_silva`, rarefied to 15,427 reads), 4_3
+its phyloseq object (`data/dada2_phyloseq_silva.rds`). The PERMANOVAs are
+seeded and use 9,999 permutations.
 
 ### Input data
 
@@ -73,10 +72,11 @@ data/
 ├── sample_statistics.tsv                   # Cayman read statistics
 ├── metabolomics_feces/                     # metabolomics_feces.RDS, metadata_feces.RDS
 ├── metabolomics_serum/                     # metabolomics_serum.RDS, metadata.RDS
-├── dada2_phyloseq_silva.rds                # ampliseq phyloseq object, SILVA taxonomy (FMT donors)
-└── data_2/                                 # nf-core/ampliseq output for the FMT donors
-    ├── metadata_16s.tsv
-    └── diversity/                          # QIIME 2 core metrics (rarefied to 15,350 reads)
+├── dada2_phyloseq_silva.rds                # FMT donors: ampliseq phyloseq object (SILVA taxonomy)
+├── qiime2_silva/                           # FMT donors: ampliseq QIIME 2 output of the same run
+│   └── diversity/                          # core metrics (rarefied to 15,427 reads)
+└── data_2/
+    └── metadata_16s.tsv                    # FMT donor sample metadata
 ```
 
 The metabolomics RDS files are already median-normalized, with non-detects
@@ -130,8 +130,8 @@ nextflow run nf-core/ampliseq \
   -resume
 ```
 
-The ASV table and taxonomy used in 4_3 (`dada2_phyloseq_silva.rds`) come from
-a second ampliseq run with the SILVA reference database.
+The analyses use a run with taxonomy assigned against the SILVA reference
+database (`dada2_phyloseq_silva.rds` and `qiime2_silva/`).
 
 ## Requirements
 
