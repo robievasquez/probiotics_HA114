@@ -48,25 +48,17 @@ S9-S16; L49-L56).
 
 ### FMT Donor Microbiome (16S)
 
-| Script                                                                              | Manuscript                                        |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------- |
-| [`4_1_fmt_donor_beta_diversity.R`](4_1_fmt_donor_beta_diversity.R)                 | Figure 3A-D (Bray-Curtis PCoA, PERMANOVA)         |
-| [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R)               | Supplementary Fig. 8 (Shannon index)              |
-| [`4_3_fmt_donor_differential_abundance.R`](4_3_fmt_donor_differential_abundance.R) | Figure 3E-F (LinDA genotype and sex within TDP43) |
+| Script                                                                              | Manuscript                                                            |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`4_1_fmt_donor_beta_diversity.R`](4_1_fmt_donor_beta_diversity.R)                 | Figure 3A-D (Bray-Curtis PCoA, PERMANOVA, Genotype x Sex interaction) |
+| [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R)               | Supplementary Fig. 8 (Shannon index)                                  |
+| [`4_3_fmt_donor_differential_abundance.R`](4_3_fmt_donor_differential_abundance.R) | Figure 3E-F (LinDA genotype and sex within TDP43)                     |
 
-### Review and sensitivity analyses
-
-These scripts check statistical choices behind the figures above. They do not
-produce manuscript figures. They write tables to `r_out/review/` and need the
-outputs of the scripts listed in the last column.
-
-| Script                                                                              | Checks                                                                                                                                             | Needs                |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| [`5_1_review_fmt_donor_permanova.R`](5_1_review_fmt_donor_permanova.R)             | FMT donors: Shannon q-values; seeded PERMANOVAs (9,999 permutations); Genotype x Sex interaction; dispersion (betadisper)                          | `data/data_2` only |
-| [`5_2_review_baseline_and_time_effects.R`](5_2_review_baseline_and_time_effects.R) | HA-114 vs water at week 5 (baseline); change over time within water; within HA-114 with a mouse random intercept; group x time interaction (LinDA) | 1_1                  |
-| [`5_3_review_cazymes_vs_lrhamnosus.R`](5_3_review_cazymes_vs_lrhamnosus.R)         | Spearman correlation of each CAZyme family with *L. rhamnosus*; GH59 per group and week                                                          | 1_1                  |
-| [`5_4_review_metabolomics_outliers.R`](5_4_review_metabolomics_outliers.R)         | Metabolomics PERMANOVA and Wilcoxon results with and without F14 / S5; PCA of all samples with the excluded sample labelled                       | 3_1, 3_2             |
-| [`5_5_review_correlations_exact_p.R`](5_5_review_correlations_exact_p.R)           | Microbe-metabolite correlations of 3_4 with exact permutation p-values instead of `rcorr` p-values                                               | 1_1, 3_1, 3_2        |
+4_1 and 4_2 use the QIIME 2 diversity outputs of the first ampliseq run
+(`data/data_2`, rarefied to 15,350 reads). The PERMANOVAs are seeded and use
+9,999 permutations. 4_3 uses the ASV table and SILVA taxonomy of a second
+ampliseq run (`data/dada2_phyloseq_silva.rds`). The two runs share 1,537
+ASVs. The 65 ASVs found only in the first run hold about 0.01% of its reads.
 
 ### Input data
 
@@ -81,10 +73,10 @@ data/
 ├── sample_statistics.tsv                   # Cayman read statistics
 ├── metabolomics_feces/                     # metabolomics_feces.RDS, metadata_feces.RDS
 ├── metabolomics_serum/                     # metabolomics_serum.RDS, metadata.RDS
+├── dada2_phyloseq_silva.rds                # ampliseq phyloseq object, SILVA taxonomy (FMT donors)
 └── data_2/                                 # nf-core/ampliseq output for the FMT donors
     ├── metadata_16s.tsv
-    ├── diversity/                          # QIIME 2 core metrics (rarefied to 15,350 reads)
-    └── phyloseq/dada2_phyloseq.rds
+    └── diversity/                          # QIIME 2 core metrics (rarefied to 15,350 reads)
 ```
 
 The metabolomics RDS files are already median-normalized, with non-detects
@@ -137,6 +129,9 @@ nextflow run nf-core/ampliseq \
   --seed 123 \
   -resume
 ```
+
+The ASV table and taxonomy used in 4_3 (`dada2_phyloseq_silva.rds`) come from
+a second ampliseq run with the SILVA reference database.
 
 ## Requirements
 
