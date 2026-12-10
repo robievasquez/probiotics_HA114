@@ -64,7 +64,7 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
     )
 }
 
-wx_volcano_path <- function(plot_df, title, xlab, col_vals) {
+wx_volcano_path <- function(plot_df, title, xlab, col_vals, x_lim = NULL) {
   plot_df$color_grp <- factor(plot_df$color_grp, levels = names(col_vals))
   
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
@@ -86,6 +86,7 @@ wx_volcano_path <- function(plot_df, title, xlab, col_vals) {
       name = NULL, 
       drop = FALSE
     ) +
+    scale_x_continuous(limits = x_lim) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
     theme_Publication() +
     theme(axis.title = element_text(size = 12),
@@ -168,11 +169,13 @@ pdf_li_wk5_path  <- make_wx_plotdf(li_wk5_path,  "Higher in HA-114-treated", "Hi
 pdf_li_wk14_path <- make_wx_plotdf(li_wk14_path, "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk21_path <- make_wx_plotdf(li_wk21_path, "Higher in HA-114-treated", "Higher in Water-treated")
 
-p_li_wk5_path  <- wx_volcano_path(pdf_li_wk5_path,  "Pathways: HA-114 vs Water (Week 5)",  "log2FC (HA-114 / Water)", grp_colors)
-p_li_wk14_path <- wx_volcano_path(pdf_li_wk14_path, "Pathways: HA-114 vs Water (Week 14)", "log2FC (HA-114 / Water)", grp_colors)
-p_li_wk21_path <- wx_volcano_path(pdf_li_wk21_path, "Pathways: HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water)", grp_colors)
+# Same x-axis range in all three weeks
+x_lim_path <- range(c(pdf_li_wk5_path$diff, pdf_li_wk14_path$diff, pdf_li_wk21_path$diff), na.rm = TRUE)
+p_li_wk5_path  <- wx_volcano_path(pdf_li_wk5_path,  "Pathways: HA-114 vs Water (Week 5)",  "log2FC (HA-114 / Water)", grp_colors, x_lim_path)
+p_li_wk14_path <- wx_volcano_path(pdf_li_wk14_path, "Pathways: HA-114 vs Water (Week 14)", "log2FC (HA-114 / Water)", grp_colors, x_lim_path)
+p_li_wk21_path <- wx_volcano_path(pdf_li_wk21_path, "Pathways: HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water)", grp_colors, x_lim_path)
 
-p_li_wk5_14_21_path <- ggarrange(p_li_wk5_path, p_li_wk14_path, p_li_wk21_path, nrow = 3, common.legend = TRUE, legend = "bottom")
+p_li_wk5_14_21_path <- ggarrange(p_li_wk5_path, p_li_wk14_path, p_li_wk21_path, nrow = 3, align = "v", common.legend = TRUE, legend = "bottom")
 ggsave(p_li_wk5_14_21_path, filename = "r_out/pathway/linda/linda_wk5_14_21_volcano.png", width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
