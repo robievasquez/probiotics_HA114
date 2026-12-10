@@ -89,8 +89,9 @@ wx_volcano <- function(plot_df, title, xlab, col_vals) {
 
 
 # ── Load and Preprocess Data ──────────────────────────────────────────────────
-# Load ASV counts and metadata from the Ampliseq phyloseq object
-ps <- readRDS("data/data_2/phyloseq/dada2_phyloseq.rds")
+# Load ASV counts and metadata from the ampliseq phyloseq object
+# (taxonomy assigned with the SILVA reference database)
+ps <- readRDS("data/dada2_phyloseq_silva.rds")
 mb_linda <- as(phyloseq::otu_table(ps), "matrix")
 if (!phyloseq::taxa_are_rows(ps)) mb_linda <- t(mb_linda)
 
@@ -102,8 +103,7 @@ meta$Genotype[meta$Genotype == "TDP44"] <- "TDP43"
 meta$Genotype <- relevel(factor(meta$Genotype), ref = "WT")
 meta$Sex <- relevel(factor(meta$Sex), ref = "Male")
 
-ranks <- c("Domain", "Kingdom", "Phylum", "Class",
-           "Order", "Family", "Genus")
+ranks <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus")
 
 taxonomy <- as.data.frame(as(phyloseq::tax_table(ps), "matrix")) |>
   rownames_to_column("feature") |>
