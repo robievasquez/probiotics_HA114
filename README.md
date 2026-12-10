@@ -25,6 +25,7 @@ in numerical order; later scripts use outputs of earlier ones.
 | [`1_5_tcam_prep.R`](1_5_tcam_prep.R)                           | Prepares the TCAM input (weeks 5, 14, 21)                                                                                        |
 | [`1_6_tcam.py`](1_6_tcam.py)                                   | Runs TCAM and exports scores and loadings                                                                                        |
 | [`1_7_tcam_plots.R`](1_7_tcam_plots.R)                         | Figure 5F (TCAM, PERMANOVA), Figure 5G (F1 loadings), Supplementary Fig. 15 (abundance over time)                                |
+| [`1_8_bacteroides_lineplots.R`](1_8_bacteroides_lineplots.R)   | Line plots of *Bacteroides* spp. abundance over time in both treatment groups (`r_out/bacteroides/`)                             |
 
 ### Pathways and CAZymes
 
