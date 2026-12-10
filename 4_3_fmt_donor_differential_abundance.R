@@ -50,10 +50,11 @@ grp_colors_sex <- c(
 )
 
 # Plot helpers
-make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
+make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 8) {
   wx_res |>
     mutate(
       taxon_label = taxonomy$taxon_label[match(as.character(feature), taxonomy$feature)],
+      Genus = taxonomy$Genus[match(as.character(feature), taxonomy$feature)],
       qval = as.numeric(as.character(qval)),
       pval = as.numeric(as.character(pval)),
       direction = ifelse(diff > 0, pos_label, neg_label),
@@ -65,7 +66,17 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
       ),
       sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
       feature   = fct_reorder(as.character(feature), diff)
-    )
+    ) |>
+    # Label a selection of the significant ASVs: only ASVs with a genus
+    # assignment, per genus only the most significant ASV in each direction,
+    # and at most n_labels genera per direction (lowest p-values)
+    group_by(Genus, direction) |>
+    mutate(show_label = !is.na(qval) & qval < 0.05 & !is.na(Genus) &
+             pval == min(pval[which(qval < 0.05)], Inf)) |>
+    group_by(direction) |>
+    mutate(show_label = show_label &
+             rank(ifelse(show_label, pval, Inf), ties.method = "first") <= n_labels) |>
+    ungroup()
 }
 
 wx_volcano <- function(plot_df, title, xlab, col_vals) {
@@ -74,11 +85,16 @@ wx_volcano <- function(plot_df, title, xlab, col_vals) {
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
     geom_point(alpha = 0.7, size = 3) +
     geom_text_repel(
-      data = subset(plot_df, qval < 0.05),
+      data = subset(plot_df, show_label),
       aes(label = taxon_label),
+      parse = TRUE,
       color = "black",
-      size = 3, 
-      max.overlaps = 20,
+      size = 3.2,
+      min.segment.length = 0,
+      box.padding = 0.5,
+      force = 3,
+      max.iter = 50000,
+      max.overlaps = Inf,
       seed = 1234
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
@@ -103,28 +119,33 @@ meta$Genotype[meta$Genotype == "TDP44"] <- "TDP43"
 meta$Genotype <- relevel(factor(meta$Genotype), ref = "WT")
 meta$Sex <- relevel(factor(meta$Sex), ref = "Male")
 
-ranks <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus")
+ranks <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
 
 taxonomy <- as.data.frame(as(phyloseq::tax_table(ps), "matrix")) |>
   rownames_to_column("feature") |>
-  dplyr::select(feature, all_of(ranks))
-
-taxonomy$taxon <- "Unclassified"
-taxonomy$taxon_rank <- NA_character_
-for (rank in ranks) {
-  assigned <- !is.na(taxonomy[[rank]]) & nzchar(trimws(taxonomy[[rank]]))
-  taxonomy$taxon[assigned] <- taxonomy[[rank]][assigned]
-  taxonomy$taxon_rank[assigned] <- rank
-}
+  dplyr::select(feature, all_of(ranks), sequence) |>
+  mutate(across(all_of(ranks), function(x) ifelse(is.na(x) | !nzchar(trimws(x)), NA_character_, trimws(x))))
 stopifnot(!anyDuplicated(taxonomy$feature),
           all(rownames(mb_linda) %in% taxonomy$feature))
 
-# Number ASVs by sorted original ID, consistently across comparisons.
-taxonomy$asv <- paste0("ASV", match(taxonomy$feature, sort(taxonomy$feature, method = "radix")))
-# Show Genus/Family name when assigned; otherwise show only the ASV number
-taxonomy$taxon_label <- ifelse(taxonomy$taxon_rank %in% c("Genus", "Family"),
-                               taxonomy$taxon,
-                               taxonomy$asv)
+# Plot labels (plotmath, used with parse = TRUE), only for ASVs with a genus,
+# always followed by "spp.":
+# - Latin genus names in italics (e.g. Oscillibacter spp.)
+# - SILVA placeholder genera (e.g. UCG-005, A2) prefixed with their family
+#   (e.g. Lachnospiraceae A2 spp.)
+# - other SILVA group names as they are (e.g. [Eubacterium] xylanophilum group spp.)
+genus_label <- function(genus, family) {
+  latin <- grepl("^[A-Z][a-z]+$", genus)
+  placeholder <- !latin & !grepl("^(\\[|Candidatus |Escherichia|[A-Z][a-z]+aceae )", genus) &
+    !is.na(family) & !grepl("^Family ", genus)
+  case_when(
+    is.na(genus) ~ NA_character_,
+    latin        ~ paste0('italic("', genus, '")~"spp."'),
+    placeholder  ~ paste0('"', family, " ", genus, ' spp."'),
+    TRUE         ~ paste0('"', genus, ' spp."')
+  )
+}
+taxonomy$taxon_label <- genus_label(taxonomy$Genus, taxonomy$Family)
 
 # ── LinDA Helper Function ─────────────────────────────────────────────────────
 run_linda <- function(counts, col_data, formula, term) {
@@ -157,7 +178,7 @@ dir.create("r_out/fmt_donor/linda", recursive = TRUE, showWarnings = FALSE)
 list(genotype = li_main, tdp_sex = li_tdp_sex) |>
   imap(function(df, nm) rename_with(df, function(x) paste0(x, "_", nm), -feature)) |>
   purrr::reduce(full_join, by = "feature") |>
-  left_join(taxonomy, by = "feature") |>
+  left_join(dplyr::select(taxonomy, -taxon_label), by = "feature") |>
   write.csv("r_out/fmt_donor/linda/linda_results.csv", row.names = FALSE)
 
 # ── Plot Generation Setup ─────────────────────────────────────────────────────
@@ -169,8 +190,8 @@ pdf_li_tdp_sex  <- make_wx_plotdf(li_tdp_sex,  "Higher in Female", "Higher in Ma
 (p_li_main  <- wx_volcano(pdf_li_main,   "Genotype difference: TDP43 vs WT", "log2FC (TDP43 / WT)", grp_colors_geno))
 (p_li_tdp_sex  <- wx_volcano(pdf_li_tdp_sex,  "Sex difference in TDP43", "log2FC (Female / Male)", grp_colors_sex))
 
-ggsave(p_li_main,    filename = "r_out/fmt_donor/linda/linda_genotype_volcano_new_col.png", width = 8, height = 7, dpi = 300, device = "png")
-ggsave(p_li_tdp_sex, filename = "r_out/fmt_donor/linda/linda_tdp_sex_volcano_new_col.png",  width = 8, height = 7, dpi = 300, device = "png")
+ggsave(p_li_main,    filename = "r_out/fmt_donor/linda/linda_genotype_volcano_new_col.png", width = 9, height = 7, dpi = 300, device = "png", bg = "white")
+ggsave(p_li_tdp_sex, filename = "r_out/fmt_donor/linda/linda_tdp_sex_volcano_new_col.png",  width = 9, height = 7, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
 # END
