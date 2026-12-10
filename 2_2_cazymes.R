@@ -137,7 +137,7 @@ grp_colors <- c(
 )
 
 # Plot helpers
-make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
+make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 5) {
   wx_res |>
     mutate(
       qval = as.numeric(as.character(qval)),
@@ -151,7 +151,13 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
       ),
       sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
       feature   = fct_reorder(as.character(feature), diff)
-    )
+    ) |>
+    # Label only the n_labels significant families with the lowest p-value
+    # in each direction
+    group_by(direction) |>
+    mutate(show_label = !is.na(qval) & qval < 0.05 &
+             rank(ifelse(!is.na(qval) & qval < 0.05, pval, Inf), ties.method = "first") <= n_labels) |>
+    ungroup()
 }
 
 wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
@@ -160,7 +166,7 @@ wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
     geom_point(alpha = 0.7, size = 3) +
     geom_text_repel(
-      data = subset(plot_df, qval < 0.05 & (diff <= -2 | diff >= 2)),
+      data = subset(plot_df, show_label),
       aes(label = stringr::str_wrap(as.character(feature), width = 20)),
       colour = "black",
       size = 4, 
