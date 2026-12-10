@@ -1,5 +1,4 @@
 # TCAM plots HA-114 project - Figure 5F-G, Supplementary Fig. 15
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 ## Libraries
 library(tidyverse)

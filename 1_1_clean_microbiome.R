@@ -1,5 +1,4 @@
 # Clean metadata and species abundance data (HA-114 study)
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 ## Load libraries
 library(tidyverse)

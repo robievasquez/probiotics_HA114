@@ -1,5 +1,4 @@
 # CAZyme analyses (Cayman, CPM) - Figure 5I, Supplementary Figs. 18-19, Supplementary Table 5
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 # Library
 library(tidyverse)

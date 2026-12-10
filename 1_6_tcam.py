@@ -1,5 +1,4 @@
 # TCAM of species trajectories (weeks 5, 14, 21) - Figure 5F-G
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 #
 # Exports TCAM scores (df_plot.csv) and loadings (df_loadings.csv);
 # PERMANOVA and plots are done in 1_7_tcam_plots.R.

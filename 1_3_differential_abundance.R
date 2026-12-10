@@ -1,5 +1,4 @@
 # Differential abundance of species (LinDA) - Supplementary Figs. 17 and 20
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 # Libraries
 library(tidyverse)

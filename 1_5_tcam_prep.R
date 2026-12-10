@@ -1,5 +1,4 @@
 # Prepare species abundance table for TCAM (weeks 5, 14, 21)
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 ## Load libraries
 library(tidyverse)

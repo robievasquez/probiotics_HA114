@@ -1,6 +1,5 @@
 ## Correlations between microbes and metabolites within HA-114 mice at week 28
 ## Figure 6E-F, Supplementary Fig. 23
-## Barbara Verhaar, barbara.verhaar@dkfz-heidelberg.de
 
 ## Load libraries
 library(tidyverse)

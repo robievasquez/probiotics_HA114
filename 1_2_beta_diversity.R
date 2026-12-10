@@ -1,5 +1,4 @@
 # Beta diversity (Bray-Curtis PCoA) HA-114 vs water - Supplementary Fig. 16
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 ## Libraries
 library(vegan)

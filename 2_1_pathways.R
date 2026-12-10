@@ -1,5 +1,4 @@
 # Pathways (HUMAnN, CPM) - LinDA HA-114 vs water at weeks 5, 14, 21 - Figure 5H
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
 
 # Libraries
 library(tidyverse)
