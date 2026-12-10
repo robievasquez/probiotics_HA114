@@ -1,4 +1,5 @@
 # HA-114 Mouse Microbiome and Metabolomics Analysis
+
 # FMT Donors 16S amplicon analysis
 
 ## Introduction
@@ -15,22 +16,22 @@ in numerical order; later scripts use outputs of earlier ones.
 
 ### Microbiome and TCAM
 
-| Script | Manuscript |
-|---|---|
-| [`1_1_clean_microbiome.R`](1_1_clean_microbiome.R) | Prepares metadata and species abundances (input for all 1_x, 2_x and 3_x scripts) |
-| [`1_2_beta_diversity.R`](1_2_beta_diversity.R) | Supplementary Fig. 16 (Bray-Curtis PCoA, PERMANOVA per week) |
+| Script                                                          | Manuscript                                                                                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| [`1_1_clean_microbiome.R`](1_1_clean_microbiome.R)             | Prepares metadata and species abundances (input for all 1_x, 2_x and 3_x scripts)                                                |
+| [`1_2_beta_diversity.R`](1_2_beta_diversity.R)                 | Supplementary Fig. 16 (Bray-Curtis PCoA, PERMANOVA per week)                                                                     |
 | [`1_3_differential_abundance.R`](1_3_differential_abundance.R) | Supplementary Fig. 17 (LinDA HA-114 vs water, weeks 14 and 21); Supplementary Fig. 20 (LinDA within HA-114, weeks 14/21/28 vs 5) |
-| [`1_4_L_rhamnosus_abundance.R`](1_4_L_rhamnosus_abundance.R) | Figure 5E (*L. rhamnosus* abundance) |
-| [`1_5_tcam_prep.R`](1_5_tcam_prep.R) | Prepares the TCAM input (weeks 5, 14, 21) |
-| [`1_6_tcam.py`](1_6_tcam.py) | Runs TCAM and exports scores and loadings |
-| [`1_7_tcam_plots.R`](1_7_tcam_plots.R) | Figure 5F (TCAM, PERMANOVA), Figure 5G (F1 loadings), Supplementary Fig. 15 (abundance over time) |
+| [`1_4_L_rhamnosus_abundance.R`](1_4_L_rhamnosus_abundance.R)   | Figure 5E (*L. rhamnosus* abundance)                                                                                           |
+| [`1_5_tcam_prep.R`](1_5_tcam_prep.R)                           | Prepares the TCAM input (weeks 5, 14, 21)                                                                                        |
+| [`1_6_tcam.py`](1_6_tcam.py)                                   | Runs TCAM and exports scores and loadings                                                                                        |
+| [`1_7_tcam_plots.R`](1_7_tcam_plots.R)                         | Figure 5F (TCAM, PERMANOVA), Figure 5G (F1 loadings), Supplementary Fig. 15 (abundance over time)                                |
 
 ### Pathways and CAZymes
 
-| Script | Manuscript |
-|---|---|
-| [`2_1_pathways.R`](2_1_pathways.R) | Figure 5H (LinDA pathways, weeks 5, 14, 21) |
-| [`2_2_cazymes.R`](2_2_cazymes.R) | Supplementary Fig. 18 (CAZyme PCoA), Figure 5I and Supplementary Table 5 (LinDA CAZymes), Supplementary Fig. 19 (GH78/GH106 over time) |
+| Script                              | Manuscript                                                                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [`2_1_pathways.R`](2_1_pathways.R) | Figure 5H (LinDA pathways, weeks 5, 14, 21)                                                                                            |
+| [`2_2_cazymes.R`](2_2_cazymes.R)   | Supplementary Fig. 18 (CAZyme PCoA), Figure 5I and Supplementary Table 5 (LinDA CAZymes), Supplementary Fig. 19 (GH78/GH106 over time) |
 
 ### Metabolomics and Multi-omics
 
@@ -38,19 +39,19 @@ Metabolomics compares HA-114-treated mice at week 28 (F1-F8, S1-S8; same mice
 as metagenomic samples L25-L32) with water-treated mice at week 21 (F9-F16,
 S9-S16; L49-L56).
 
-| Script | Manuscript |
-|---|---|
-| [`3_1_metabolites_feces.R`](3_1_metabolites_feces.R) | Figure 6A-B, Supplementary Fig. 21, Supplementary Table 6 |
-| [`3_2_metabolites_serum.R`](3_2_metabolites_serum.R) | Figure 6C-D, Supplementary Fig. 22, Supplementary Table 7 |
-| [`3_3_multiomics_analysis.R`](3_3_multiomics_analysis.R) | Supplementary Figs. 24-25 (correlation networks and modules) |
+| Script                                                            | Manuscript                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [`3_1_metabolites_feces.R`](3_1_metabolites_feces.R)             | Figure 6A-B, Supplementary Fig. 21, Supplementary Table 6                                   |
+| [`3_2_metabolites_serum.R`](3_2_metabolites_serum.R)             | Figure 6C-D, Supplementary Fig. 22, Supplementary Table 7                                   |
+| [`3_3_multiomics_analysis.R`](3_3_multiomics_analysis.R)         | Supplementary Figs. 24-25 (correlation networks and modules)                                |
 | [`3_4_correlation_metabolites.R`](3_4_correlation_metabolites.R) | Figure 6E-F, Supplementary Fig. 23 (microbe-metabolite correlations within HA-114, week 28) |
 
 ### FMT Donor Microbiome (16S)
 
-| Script | Manuscript |
-|---|---|
-| [`4_1_fmt_donor_beta_diversity.R`](4_1_fmt_donor_beta_diversity.R) | Figure 3A-D (Bray-Curtis PCoA, PERMANOVA) |
-| [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R) | Supplementary Fig. 8 (Shannon index) |
+| Script                                                                              | Manuscript                                        |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------- |
+| [`4_1_fmt_donor_beta_diversity.R`](4_1_fmt_donor_beta_diversity.R)                 | Figure 3A-D (Bray-Curtis PCoA, PERMANOVA)         |
+| [`4_2_fmt_donor_alpha_diversity.R`](4_2_fmt_donor_alpha_diversity.R)               | Supplementary Fig. 8 (Shannon index)              |
 | [`4_3_fmt_donor_differential_abundance.R`](4_3_fmt_donor_differential_abundance.R) | Figure 3E-F (LinDA genotype and sex within TDP43) |
 
 ### Review and sensitivity analyses
@@ -59,13 +60,13 @@ These scripts check statistical choices behind the figures above. They do not
 produce manuscript figures. They write tables to `r_out/review/` and need the
 outputs of the scripts listed in the last column.
 
-| Script | Checks | Needs |
-|---|---|---|
-| [`5_1_review_fmt_donor_permanova.R`](5_1_review_fmt_donor_permanova.R) | FMT donors: Shannon q-values; seeded PERMANOVAs (9,999 permutations); Genotype x Sex interaction; dispersion (betadisper) | `data/data_2` only |
-| [`5_2_review_baseline_and_time_effects.R`](5_2_review_baseline_and_time_effects.R) | HA-114 vs water at week 5 (baseline); change over time within water; within HA-114 with a mouse random intercept; group x time interaction (LinDA) | 1_1 |
-| [`5_3_review_cazymes_vs_lrhamnosus.R`](5_3_review_cazymes_vs_lrhamnosus.R) | Spearman correlation of each CAZyme family with *L. rhamnosus*; GH59 per group and week | 1_1 |
-| [`5_4_review_metabolomics_outliers.R`](5_4_review_metabolomics_outliers.R) | Metabolomics PERMANOVA and Wilcoxon results with and without F14 / S5 | 3_1, 3_2 |
-| [`5_5_review_correlations_exact_p.R`](5_5_review_correlations_exact_p.R) | Microbe-metabolite correlations of 3_4 with exact permutation p-values instead of `rcorr` p-values | 1_1, 3_1, 3_2 |
+| Script                                                                              | Checks                                                                                                                                             | Needs                |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| [`5_1_review_fmt_donor_permanova.R`](5_1_review_fmt_donor_permanova.R)             | FMT donors: Shannon q-values; seeded PERMANOVAs (9,999 permutations); Genotype x Sex interaction; dispersion (betadisper)                          | `data/data_2` only |
+| [`5_2_review_baseline_and_time_effects.R`](5_2_review_baseline_and_time_effects.R) | HA-114 vs water at week 5 (baseline); change over time within water; within HA-114 with a mouse random intercept; group x time interaction (LinDA) | 1_1                  |
+| [`5_3_review_cazymes_vs_lrhamnosus.R`](5_3_review_cazymes_vs_lrhamnosus.R)         | Spearman correlation of each CAZyme family with *L. rhamnosus*; GH59 per group and week                                                          | 1_1                  |
+| [`5_4_review_metabolomics_outliers.R`](5_4_review_metabolomics_outliers.R)         | Metabolomics PERMANOVA and Wilcoxon results with and without F14 / S5; PCA of all samples with the excluded sample labelled                       | 3_1, 3_2             |
+| [`5_5_review_correlations_exact_p.R`](5_5_review_correlations_exact_p.R)           | Microbe-metabolite correlations of 3_4 with exact permutation p-values instead of `rcorr` p-values                                               | 1_1, 3_1, 3_2        |
 
 ### Input data
 
