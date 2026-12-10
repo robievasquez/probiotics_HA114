@@ -160,7 +160,7 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 5) {
     ungroup()
 }
 
-wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
+wx_volcano_caz <- function(plot_df, title, xlab, col_vals, x_lim = NULL) {
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
     geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") + 
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
@@ -174,6 +174,7 @@ wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
       seed = 1234
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
+    scale_x_continuous(limits = x_lim) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
     theme_Publication() +
     theme(axis.title = element_text(size = 12),
@@ -229,13 +230,14 @@ pdf_li_wk5_caz   <- make_wx_plotdf(li_wk5_caz,   "Higher in HA-114-treated", "Hi
 pdf_li_wk14_caz  <- make_wx_plotdf(li_wk14_caz,  "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk21_caz  <- make_wx_plotdf(li_wk21_caz,  "Higher in HA-114-treated", "Higher in Water-treated")
 
-# Volcano plots
-(p_li_wk5_caz   <- wx_volcano_caz(pdf_li_wk5_caz,   "CAZymes: HA-114 vs Water (Week 5)",   "log2FC (HA-114 / Water)", grp_colors))
-(p_li_wk14_caz  <- wx_volcano_caz(pdf_li_wk14_caz,  "CAZymes: HA-114 vs Water (Week 14)",  "log2FC (HA-114 / Water)", grp_colors))
-(p_li_wk21_caz  <- wx_volcano_caz(pdf_li_wk21_caz,  "CAZymes: HA-114 vs Water (Week 21)",  "log2FC (HA-114 / Water)", grp_colors))
+# Volcano plots, with the same x-axis range in all three weeks
+x_lim_caz <- range(c(pdf_li_wk5_caz$diff, pdf_li_wk14_caz$diff, pdf_li_wk21_caz$diff), na.rm = TRUE)
+(p_li_wk5_caz   <- wx_volcano_caz(pdf_li_wk5_caz,   "CAZymes: HA-114 vs Water (Week 5)",   "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
+(p_li_wk14_caz  <- wx_volcano_caz(pdf_li_wk14_caz,  "CAZymes: HA-114 vs Water (Week 14)",  "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
+(p_li_wk21_caz  <- wx_volcano_caz(pdf_li_wk21_caz,  "CAZymes: HA-114 vs Water (Week 21)",  "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
 
 # Combine 5, 14 and 21
-p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz,p_li_wk14_caz, p_li_wk21_caz, nrow = 3, common.legend = TRUE, legend = "bottom")
+p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz, p_li_wk14_caz, p_li_wk21_caz, nrow = 3, align = "v", common.legend = TRUE, legend = "bottom")
 print(p_li_wk5_14_21_caz)
 ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda/linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
