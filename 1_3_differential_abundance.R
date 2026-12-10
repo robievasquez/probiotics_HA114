@@ -158,7 +158,7 @@ bar_q_li_wk14 <- wx_barplot(pdf_li_wk14, "HA-114 vs Water (Week 14)", "log2FC (H
 bar_q_li_wk21 <- wx_barplot(pdf_li_wk21, "HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water)", grp_colors)
 
 if (bar_q_li_wk14$n > 0) ggsave(bar_q_li_wk14$plot, filename = "r_out/linda/linda_wk14_barplot_q05.png", width = 9, height = 8, dpi = 600, device = "png", bg = "white", units = "in")
-if (bar_q_li_wk21$n > 0) ggsave(bar_q_li_wk21$plot, filename = "r_out/linda/linda_wk21_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk21$n + 2, dpi = 600, device = "png", units = "in")
+if (bar_q_li_wk21$n > 0) ggsave(bar_q_li_wk21$plot, filename = "r_out/linda/linda_wk21_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk21$n + 2, dpi = 600, device = "png", bg = "white", units = "in")
 
 #----------------------------------------------------------------------------
 # 2. Within HA-114: weeks 14, 21 and 28 vs week 5 baseline (Supplementary Fig. 20)
@@ -188,7 +188,7 @@ p_ha114_wk21 <- wx_volcano(pdf_ha114_wk21, "HA114-treated: Week 5 vs 21", "log2F
 p_ha114_wk28 <- wx_volcano(pdf_ha114_wk28, "HA114-treated: Week 5 vs 28", "log2FC (Week 28 / 5)", grp_colors_2)
 
 ggsave(p_ha114_wk14, filename = "r_out/linda_within/linda_ha114_wk14_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
-ggsave(p_ha114_wk21, filename = "r_out/linda_within/linda_ha114_wk21_volcano_new_col.png", width = 7, height = 6, device = "png", dpi = 300)
+ggsave(p_ha114_wk21, filename = "r_out/linda_within/linda_ha114_wk21_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
 ggsave(p_ha114_wk28, filename = "r_out/linda_within/linda_ha114_wk28_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
