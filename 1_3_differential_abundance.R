@@ -146,29 +146,33 @@ run_linda <- function(counts, col_data, formula, term) {
 }
 
 #----------------------------------------------------------------------------
-# 1. Between groups: HA-114 vs water at weeks 14 and 21 (Supplementary Fig. 17)
+# 1. Between groups: HA-114 vs water at weeks 5, 14, and 21 (Supplementary Fig. 17)
 #----------------------------------------------------------------------------
 
 # Reference level so positive log2FC = higher in HA-114
 metadata_subset <- df[common_samples, ]
 metadata_subset$Group <- relevel(factor(metadata_subset$Group), ref = "Control")
 
+li_wk5 <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 5, ], "~ Group", "GroupHA114")
 li_wk14 <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 14, ], "~ Group", "GroupHA114")
 li_wk21 <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 21, ], "~ Group", "GroupHA114")
 
 dir.create("r_out/linda", recursive = TRUE, showWarnings = FALSE)
-list(wk14 = li_wk14, wk21 = li_wk21) |>
+list(wk5 = li_wk5, wk14 = li_wk14, wk21 = li_wk21) |>
   imap(function(df, nm) rename_with(df, \(x) paste0(x, "_", nm), -feature)) |>
   purrr::reduce(full_join, by = "feature") |>
   write.csv("r_out/linda/linda_results.csv", row.names = FALSE)
 
+pdf_li_wk5 <- make_wx_plotdf(li_wk5, "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk14 <- make_wx_plotdf(li_wk14, "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk21 <- make_wx_plotdf(li_wk21, "Higher in HA-114-treated", "Higher in Water-treated")
 
 # Barplots: q < 0.05 only (skipped when no hits)
+bar_q_li_wk5 <- wx_barplot(pdf_li_wk5, "HA-114 vs Water (Week 5)", "log2FC (HA-114 / Water)", grp_colors)
 bar_q_li_wk14 <- wx_barplot(pdf_li_wk14, "HA-114 vs Water (Week 14)", "log2FC (HA-114 / Water)", grp_colors)
 bar_q_li_wk21 <- wx_barplot(pdf_li_wk21, "HA-114 vs Water (Week 21)", "log2FC (HA-114 / Water)", grp_colors)
 
+if (bar_q_li_wk5$n > 0) ggsave(bar_q_li_wk5$plot, filename = "r_out/linda/linda_wk5_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk5$n + 2, dpi = 600, device = "png", bg = "white", units = "in")
 if (bar_q_li_wk14$n > 0) ggsave(bar_q_li_wk14$plot, filename = "r_out/linda/linda_wk14_barplot_q05.png", width = 9, height = 8, dpi = 600, device = "png", bg = "white", units = "in")
 if (bar_q_li_wk21$n > 0) ggsave(bar_q_li_wk21$plot, filename = "r_out/linda/linda_wk21_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk21$n + 2, dpi = 600, device = "png", bg = "white", units = "in")
 
@@ -201,9 +205,9 @@ p_ha114_wk14 <- wx_volcano(pdf_ha114_wk14, "HA114-treated: Week 5 vs 14", "log2F
 p_ha114_wk21 <- wx_volcano(pdf_ha114_wk21, "HA114-treated: Week 5 vs 21", "log2FC (Week 21 / 5)", grp_colors_2, x_lim_ha114)
 p_ha114_wk28 <- wx_volcano(pdf_ha114_wk28, "HA114-treated: Week 5 vs 28", "log2FC (Week 28 / 5)", grp_colors_2, x_lim_ha114)
 
-ggsave(p_ha114_wk14, filename = "r_out/linda_within/linda_ha114_wk14_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
-ggsave(p_ha114_wk21, filename = "r_out/linda_within/linda_ha114_wk21_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
-ggsave(p_ha114_wk28, filename = "r_out/linda_within/linda_ha114_wk28_volcano_new_col.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
+ggsave(p_ha114_wk14, filename = "r_out/linda_within/linda_ha114_wk14_volcano.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
+ggsave(p_ha114_wk21, filename = "r_out/linda_within/linda_ha114_wk21_volcano.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
+ggsave(p_ha114_wk28, filename = "r_out/linda_within/linda_ha114_wk28_volcano.png", width = 7, height = 6, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END
