@@ -104,33 +104,50 @@ meta_fec <- df_fec %>%
   rename(ID = SampleID) %>%
   mutate(Group = fct_rev(Group))
 
-# PCA plot metabolites #
-met_fec_subset <- met_fec %>% 
+set.seed(112)
+pca_initial_fec <- prcomp(as.matrix(met_fec), center = TRUE, scale = TRUE) # Initial PCA on ALL samples to detect statistical outliers
+init_scores_fec <- as.data.frame(pca_initial_fec$x[, 1:2])
+
+n_fec <- nrow(init_scores_fec)
+k_fec <- 2
+conf_level <- 0.95
+
+T2_scores_fec <- (init_scores_fec$PC1 / sd(init_scores_fec$PC1))^2 + 
+  (init_scores_fec$PC2 / sd(init_scores_fec$PC2))^2
+T2_crit_fec <- (k_fec * (n_fec - 1) / (n_fec - k_fec)) * qf(conf_level, df1 = k_fec, df2 = n_fec - k_fec)
+
+outliers_detected_fec <- rownames(init_scores_fec)[T2_scores_fec > T2_crit_fec]
+message("Fecal outliers detected (99% Hotelling's T2): ", 
+        ifelse(length(outliers_detected_fec) == 0, "None", paste(outliers_detected_fec, collapse = ", ")))
+
+met_fec_subset <- met_fec %>% # Subset data by removing detected outliers
   as.data.frame() %>%
   rownames_to_column(var = "ID") %>% 
-  filter(!ID == "F14") %>% # EXCLUDING F14, outlier
+  filter(!ID %in% outliers_detected_fec) %>% 
   column_to_rownames(var = "ID")
+
 dim(met_fec_subset)
 met_fec_subset <- as.matrix(met_fec_subset)
+
 set.seed(112)
 pca_fec <- prcomp(met_fec_subset, center = TRUE, scale = TRUE)
-write.csv(pca_fec$rotation[, 1:5], "r_out_metabolites_feces/pca_loadings_noF14.csv") # Supplementary Table 6
-df_fec <- as.data.frame(pca_fec$x[, 1:5])
+write.csv(pca_fec$rotation[, 1:5], "r_out_metabolites_feces/pca_loadings.csv") # Supplementary Table 6
+
+pca_scores_fec <- as.data.frame(pca_fec$x[, 1:5])
 summary(pca_fec)
 pc1_ev_fec <- round(summary(pca_fec)$importance[2,1] * 100, 2)
 pc2_ev_fec <- round(summary(pca_fec)$importance[2,2] * 100, 2)
-head(df_fec)
-df_fec$ID <- rownames(df_fec)
-df_fec$Group <- meta_fec$Group[match(df_fec$ID, meta_fec$ID)]
-df_fec$ID <- meta_fec$ID[match(df_fec$ID, meta_fec$ID)]
-df_fec <- df_fec %>% arrange(Group)
+head(pca_scores_fec)
 
-# PERMANOVA (adonis) tests #
+pca_scores_fec$ID <- rownames(pca_scores_fec)
+pca_scores_fec$Group <- meta_fec$Group[match(pca_scores_fec$ID, meta_fec$ID)]
+pca_scores_fec <- pca_scores_fec %>% arrange(Group)
+
+# PERMANOVA (adonis2) tests
 scaled_met_fec <- scale(met_fec_subset, center = TRUE, scale = TRUE)
 dist_matrix_fec <- vegdist(scaled_met_fec, method = "euclidean")
 metadata_fec <- meta_fec[match(rownames(met_fec_subset), meta_fec$ID), ]
 
-# Test for Group
 set.seed(112)
 adonis_group_fec <- adonis2(dist_matrix_fec ~ Group, 
                             data = metadata_fec, 
@@ -138,30 +155,31 @@ adonis_group_fec <- adonis2(dist_matrix_fec ~ Group,
                             by = "term")
 print(adonis_group_fec)
 
-### Plot the PCA with adnois test
-(pca_fec <- ggplot(df_fec, aes(x=PC1, y=PC2, color=Group)) +
-    stat_ellipse(geom = "polygon", aes(fill = Group, color = Group),
-                 alpha = 0.3) +
-    geom_point(size = 5) +
-    ggtitle('PCA fecal metabolites') +
-    scale_color_manual(values = c("Water-treated" = "#E5C494",
-                                  "HA-114-treated" = "#E78AC3")) +
-    scale_fill_manual(values = c("Water-treated" = "#E5C494",
-                                 "HA-114-treated" = "#E78AC3"), guide = "none") +
-    labs(x=str_c('PC1 ', pc1_ev_fec, '%'), y=str_c('PC2 ', pc2_ev_fec, '%')) +
-    theme_Publication() +
-    theme(legend.title = element_blank(),
-          axis.text = element_text(size = 12),
-          legend.text = element_text(size = 14),
-          legend.position = "bottom") +
-    geom_text(data = as.data.frame(adonis_group_fec)["Group", ],
-              aes(x = -Inf, y = Inf,
-                  label = paste0("R\u00b2 = ", round(R2, 3),
-                                 ", p = ", round(`Pr(>F)`, 3))),
-              hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
+# Plot the PCA with adonis2 test
+pca_plot_fec <- ggplot(pca_scores_fec, aes(x = PC1, y = PC2, color = Group)) +
+  stat_ellipse(geom = "polygon", aes(fill = Group, color = Group),
+               alpha = 0.3) +
+  geom_point(size = 5) +
+  ggtitle('PCA fecal metabolites') +
+  scale_color_manual(values = c("Water-treated" = "#E5C494",
+                                "HA-114-treated" = "#E78AC3")) +
+  scale_fill_manual(values = c("Water-treated" = "#E5C494",
+                               "HA-114-treated" = "#E78AC3"), guide = "none") +
+  labs(x = str_c('PC1 ', pc1_ev_fec, '%'), y = str_c('PC2 ', pc2_ev_fec, '%')) +
+  theme_Publication() +
+  theme(legend.title = element_blank(),
+        axis.text = element_text(size = 12),
+        legend.text = element_text(size = 14),
+        legend.position = "bottom") +
+  geom_text(data = as.data.frame(adonis_group_fec)["Group", ],
+            aes(x = -Inf, y = Inf,
+                label = paste0("R\u00b2 = ", round(R2, 3),
+                               ", p = ", round(`Pr(>F)`, 3))),
+            hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE)
 
-ggsave("r_out_metabolites_feces/pca_feces_noF14.png", pca_fec, device = "png", bg = "white", width = 6, height = 6, dpi = 300)
+print(pca_plot_fec)
 
+ggsave("r_out_metabolites_feces/pca_feces.png", pca_plot_fec, device = "png", bg = "white", width = 6, height = 6, dpi = 300)
 
 #----------------------------------------------------------------------------
 # 3. Wilcoxon tests and heatmap (Figure 6B, Supplementary Table 6)
@@ -170,7 +188,6 @@ ggsave("r_out_metabolites_feces/pca_feces_noF14.png", pca_fec, device = "png", b
 met_fec_sub <- met_fec %>%
   as.data.frame() %>%
   rownames_to_column(var = "SampleID") %>%
-  filter(!SampleID == "F14") %>%
   column_to_rownames(var = "SampleID")
 meta_fec_sub <- readRDS("r_out_metabolites_feces/metadata.RDS") %>%
   rename(ID = SampleID) %>%
@@ -195,7 +212,7 @@ wilcox_results_fec_sub <- map_dfr(colnames(met_fec_sub), function(m) {
       TRUE ~ ""
     )
   )
-write.csv(wilcox_results_fec_sub, "r_out_metabolites_feces/wilcoxon_metabolites_noF14.csv", row.names = FALSE)
+write.csv(wilcox_results_fec_sub, "r_out_metabolites_feces/wilcoxon_metabolites.csv", row.names = FALSE)
 
 # Filter: metabolites with significant p-vals (nominal p < 0.05)
 sig_metabolites_fec_sub <- wilcox_results_fec_sub %>%
@@ -281,7 +298,7 @@ heatmap_padding <- unit(c(2, 17, 5, 5), "mm")
 draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
      padding = heatmap_padding, merge_legend = TRUE)
 
-png("r_out_metabolites_feces/heatmap_noF14_new_col.png", width = 12, height = 6, units = "in", res = 300)
+png("r_out_metabolites_feces/heatmap.png", width = 12, height = 6, units = "in", res = 300)
 draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
      padding = heatmap_padding, merge_legend = TRUE)
 dev.off()
@@ -327,7 +344,7 @@ qval_labels_fec_sub <- wilcox_results_fec_sub %>%
           legend.title = element_blank(),
           legend.position = "bottom"))
 
-ggsave("r_out_metabolites_feces/boxplots_sig_metabolites_noF14.png", box_sig_fec_sub, width = 10, height = 12, device = "png", bg = "white", dpi = 300)
+ggsave("r_out_metabolites_feces/boxplots_sig_metabolites.png", box_sig_fec_sub, width = 10, height = 12, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END
