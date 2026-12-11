@@ -190,8 +190,8 @@ pdf_li_tdp_sex  <- make_wx_plotdf(li_tdp_sex,  "Higher in Female", "Higher in Ma
 (p_li_main  <- wx_volcano(pdf_li_main,   "Genotype difference: TDP43 vs WT", "log2FC (TDP43 / WT)", grp_colors_geno))
 (p_li_tdp_sex  <- wx_volcano(pdf_li_tdp_sex,  "Sex difference in TDP43", "log2FC (Female / Male)", grp_colors_sex))
 
-ggsave(p_li_main,    filename = "r_out/fmt_donor/linda/linda_genotype_volcano_new_col.png", width = 9, height = 7, dpi = 300, device = "png", bg = "white")
-ggsave(p_li_tdp_sex, filename = "r_out/fmt_donor/linda/linda_tdp_sex_volcano_new_col.png",  width = 9, height = 7, dpi = 300, device = "png", bg = "white")
+ggsave(p_li_main,    filename = "r_out/fmt_donor/linda/linda_genotype_volcano.png", width = 9, height = 7, dpi = 300, device = "png", bg = "white")
+ggsave(p_li_tdp_sex, filename = "r_out/fmt_donor/linda/linda_tdp_sex_volcano.png",  width = 9, height = 7, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
 # END

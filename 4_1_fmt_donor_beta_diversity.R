@@ -186,7 +186,7 @@ ggsave("r_out/fmt_donor/bray_pcoa_geno.tif", p_genotype, device = "tiff", units 
 ggsave("r_out/fmt_donor/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
 ggsave("r_out/fmt_donor/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
 ggsave("r_out/fmt_donor/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("r_out/fmt_donor/bray_pcoa_all_new_col.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
+ggsave("r_out/fmt_donor/bray_pcoa_all.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
 
 # ==============================================================================
 # End
