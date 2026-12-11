@@ -1,14 +1,9 @@
-## Boxplots for L. rhamnosus abundance over time
+## Boxplots for L. rhamnosus abundance over time - Figure 5E
 
 # Load libraries
 library(tidyverse)
-library(ggpubr)
-library(ggtext)
-library(ggsci)
-library(rstatix)
-library(rmarkdown)
 
-# Set seeds
+# Seed for reproducible jitter
 set.seed(1234)
 
 theme_Publication <- function(base_size=14, base_family="sans") {
@@ -41,9 +36,6 @@ theme_Publication <- function(base_size=14, base_family="sans") {
             plot.caption = element_text(size = rel(0.5), face = "italic")
     ))
 }
-
-# Set wd
-# Set to project dir
 
 # Get data
 mb <- readRDS("r_out/microbiome_run.RDS")

@@ -1,4 +1,4 @@
-## Multi-omics correlation modules (metagenomics + metabolites)
+## Multi-omics correlation modules (metagenomics + metabolites) - Supplementary Figs. 24-25
 ## PLS-DA top variables -> Spearman correlations -> network -> Louvain modules -> module values
 
 library(mixOmics)
@@ -48,86 +48,89 @@ theme_Publication <- function(base_size=12, base_family="sans") {
 ###------------------------------------------------------------------------------###
 
 OUT_DIR <- "r_out_multiomics/modules_feces"
-dir.create(OUT_DIR, showWarnings = FALSE)
+dir.create(OUT_DIR, showWarnings = FALSE, recursive = TRUE)
 options(device = function(...) pdf(NULL))  # mixOmics opens stray devices that would write Rplots*.pdf
 
 GROUP_LEVELS <- c("Water-treated", "HA-114-treated")
 GROUP_COLORS <- setNames(c(pal_nejm()(2)[2], pal_nejm()(2)[1]), GROUP_LEVELS)
-BLOCK_NAMES  <- c("Metagenomic", "Metabolomic")
-BLOCK_COLORS <- setNames(pal_nejm()(length(BLOCK_NAMES)), BLOCK_NAMES)
 N_TOP      <- 10    # top variables per PLS-DA dimension and block
 RHO_CUTOFF <- 0.3
 FDR_CUTOFF <- 0.05
-N_PERM <- 999L
+N_PERM     <- 9999L # label permutations for the module test
 
-# Re-run all label-dependent selection and module steps for each shuffled label set.
-run_pipeline_permutation <- function(X, Y, observed_p, dataset, out_dir, seed) {
-  calculate_max_stat <- function(labels, iteration_seed) {
-    labels <- factor(labels, levels = levels(Y))
-    top_variables <- imap_dfr(X, function(m, block) {
-      fit <- plsda(m, labels, ncomp = 2)
-      loadings <- fit$loadings$X
-      map_dfr(1:2, function(comp) {
-        tibble(block = block, variable = rownames(loadings),
-               importance = loadings[, comp]) %>%
-          slice_max(abs(importance), n = N_TOP)
-      })
-    }) %>% distinct(block, variable, .keep_all = TRUE)
-    
-    selected <- pmap(top_variables, function(block, variable, ...) X[[block]][, variable]) %>%
-      setNames(paste(top_variables$block, top_variables$variable, sep = "|")) %>%
-      as.data.frame(check.names = FALSE) %>% as.matrix()
-    rownames(selected) <- rownames(X[[1]])
-    
-    cor_res <- rcorr(selected, type = "spearman")
-    edges <- which(upper.tri(cor_res$r), arr.ind = TRUE) %>%
-      as_tibble() %>%
-      mutate(from = colnames(selected)[row], to = colnames(selected)[col],
-             rho = cor_res$r[cbind(row, col)], p = cor_res$P[cbind(row, col)],
-             q = p.adjust(p, method = "BH"))
-    edges_sig <- edges %>% filter(q < FDR_CUTOFF, abs(rho) > RHO_CUTOFF)
-    if (nrow(edges_sig) == 0) return(NA_real_)
-    
-    g <- graph_from_data_frame(edges_sig %>% dplyr::select(from, to, rho), directed = FALSE)
-    set.seed(iteration_seed)
-    modules <- as.integer(membership(cluster_louvain(g, weights = abs(E(g)$rho))))
-    module_p <- map_dbl(unique(modules), function(module_id) {
-      variables <- V(g)$name[modules == module_id]
-      module_data <- selected[, variables, drop = FALSE]
-      pca <- prcomp(module_data, scale. = TRUE)
-      weights <- pca$rotation[, 1]
-      if (weights[which.max(abs(weights))] < 0) weights <- -weights
-      score <- as.numeric(scale(module_data) %*% weights)
-      wilcox.test(score ~ labels, exact = FALSE)$p.value
+#### Permutation test for the module group differences ####
+# The variables are selected by PLS-DA for separating the two groups, so the Wilcoxon
+# tests on module values are optimistic. To get a valid test, every label-dependent step
+# (PLS-DA selection -> correlations -> network -> Louvain -> module values -> Wilcoxon)
+# is repeated for shuffled group labels. The test statistic is the strongest module
+# difference, max(-log10 p) over modules.
+# - global p: how often a shuffled-label run gives a module difference at least as
+#   strong as the strongest observed one
+# - per-module p_perm: each observed module compared with the same max-statistic null
+#   (controls the family-wise error rate across modules)
+module_max_stat <- function(X, labels, louvain_seed) {
+  labels <- factor(labels, levels = GROUP_LEVELS)
+  top_variables <- imap_dfr(X, function(m, block) {
+    loadings <- plsda(m, labels, ncomp = 2)$loadings$X
+    map_dfr(1:2, function(comp) {
+      tibble(block = block, variable = rownames(loadings), importance = loadings[, comp]) %>%
+        slice_max(abs(importance), n = N_TOP)
     })
-    max(-log10(module_p), na.rm = TRUE)
-  }
-  
-  set.seed(seed)
-  shuffled_labels <- replicate(length(seq_len(N_PERM)), sample(as.character(Y)), simplify = FALSE)
-  permutation_stats <- map_dbl(seq_len(N_PERM), function(i) {
-    calculate_max_stat(shuffled_labels[[i]], seed + i)
+  }) %>% distinct(block, variable, .keep_all = TRUE)
+
+  selected <- pmap(top_variables, function(block, variable, ...) X[[block]][, variable]) %>%
+    setNames(paste(top_variables$block, top_variables$variable, sep = "|")) %>%
+    as.data.frame(check.names = FALSE) %>% as.matrix()
+
+  cor_res <- rcorr(selected, type = "spearman")
+  edges_sig <- which(upper.tri(cor_res$r), arr.ind = TRUE) %>%
+    as_tibble() %>%
+    mutate(from = colnames(selected)[row], to = colnames(selected)[col],
+           rho = cor_res$r[cbind(row, col)], p = cor_res$P[cbind(row, col)],
+           q = p.adjust(p, method = "BH")) %>%
+    filter(q < FDR_CUTOFF, abs(rho) > RHO_CUTOFF)
+  if (nrow(edges_sig) == 0) return(0)  # no network, so no module can differ
+
+  g <- graph_from_data_frame(edges_sig %>% dplyr::select(from, to, rho), directed = FALSE)
+  set.seed(louvain_seed)
+  modules <- as.integer(membership(cluster_louvain(g, weights = abs(E(g)$rho))))
+  module_p <- map_dbl(unique(modules), function(mod) {
+    module_data <- selected[, V(g)$name[modules == mod], drop = FALSE]
+    w <- prcomp(module_data, scale. = TRUE)$rotation[, 1]
+    if (w[which.max(abs(w))] < 0) w <- -w
+    score <- as.numeric(scale(module_data) %*% w)
+    wilcox.test(score ~ labels, exact = FALSE)$p.value
   })
-  observed_stat <- max(-log10(observed_p), na.rm = TRUE)
-  exceedances <- sum(permutation_stats >= observed_stat, na.rm = TRUE)
-  result <- tibble(
+  max(-log10(module_p))
+}
+
+run_module_permutation <- function(X, Y, module_stats, dataset, out_dir, seed) {
+  # The function must reproduce the observed analysis with the true labels
+  observed_stat <- max(-log10(module_stats$p))
+  stopifnot(isTRUE(all.equal(module_max_stat(X, Y, louvain_seed = 112), observed_stat)))
+
+  set.seed(seed)
+  shuffled <- replicate(N_PERM, sample(as.character(Y)), simplify = FALSE)
+  null_stats <- map_dbl(seq_len(N_PERM), function(i) module_max_stat(X, shuffled[[i]], seed + i))
+
+  summary <- tibble(
     dataset = dataset,
-    n_samples = length(Y),
     n_water = sum(Y == GROUP_LEVELS[1]),
     n_ha114 = sum(Y == GROUP_LEVELS[2]),
     n_permutations = N_PERM,
-    observed_modules = length(observed_p),
-    observed_min_module_p = min(observed_p, na.rm = TRUE),
-    observed_max_minus_log10_p = observed_stat,
-    permutations_at_least_as_extreme = exceedances,
-    permutations_without_significant_edges = sum(is.na(permutation_stats)),
-    empirical_p = (1 + exceedances) / (N_PERM + 1)
+    observed_modules = nrow(module_stats),
+    observed_min_module_p = min(module_stats$p),
+    permutations_at_least_as_extreme = sum(null_stats >= observed_stat - 1e-12),
+    permutations_without_network = sum(null_stats == 0),
+    global_p_perm = (1 + sum(null_stats >= observed_stat - 1e-12)) / (N_PERM + 1)
   )
-  write.csv(result, file.path(out_dir, "modules_permutation_summary.csv"), row.names = FALSE)
-  write.csv(tibble(permutation = seq_len(N_PERM), max_minus_log10_p = permutation_stats),
+  write.csv(summary, file.path(out_dir, "modules_permutation_summary.csv"), row.names = FALSE)
+  write.csv(tibble(permutation = seq_len(N_PERM), max_minus_log10_p = null_stats),
             file.path(out_dir, "modules_permutation_null.csv"), row.names = FALSE)
-  print(result)
-  invisible(result)
+  print(summary)
+
+  module_stats %>%
+    mutate(p_perm = map_dbl(p, \(x) (1 + sum(null_stats >= -log10(x) - 1e-12)) / (N_PERM + 1)))
 }
 
 #### 1. Match metagenomics and fecal samples ####
@@ -205,6 +208,7 @@ g <- graph_from_data_frame(edges_sig %>%
                              dplyr::select(from, to, rho), directed = FALSE)
 V(g)$block <- str_extract(V(g)$name, "^[^|]+")
 V(g)$label <- str_remove(V(g)$name, "^[^|]+\\|")
+set.seed(112)  # Louvain is randomized
 louvain <- cluster_louvain(g, weights = abs(E(g)$rho))  # Louvain needs positive weights
 V(g)$module <- as.integer(membership(louvain))
 
@@ -228,42 +232,15 @@ module_stats <- module_values %>%
   summarise(p = wilcox.test(value ~ group, exact = FALSE)$p.value, .groups = "drop") %>%
   mutate(q = p.adjust(p, method = "BH"),
          label = paste0("Module ", module, "\nq = ", signif(q, 2)))
+module_stats <- run_module_permutation(X, Y, module_stats, "feces", OUT_DIR, seed = 20261008)
 write.csv(module_stats, file.path(OUT_DIR, "modules_group_tests.csv"), row.names = FALSE)
 write.csv(module_weights %>% mutate(block = str_extract(variable, "^[^|]+"),
                                     variable = str_remove(variable, "^[^|]+\\|")),
           file.path(OUT_DIR, "modules_variable_weights.csv"), row.names = FALSE)
 print(module_stats)
 
-run_pipeline_permutation(X, Y, module_stats$p, "microbiome_fecal", OUT_DIR, seed = 20261008)
-
 #### 6. Figures ####
-# A) Significant feature correlations by block pair
-correlation_counts <- tibble(
-  relationship = c("Within metagenomic", "Within metabolomic", "Between omics"),
-  n_correlations = c(
-    sum(edges_sig$block_from == "Metagenomic" & edges_sig$block_to == "Metagenomic"),
-    sum(edges_sig$block_from == "Metabolomic" & edges_sig$block_to == "Metabolomic"),
-    sum(edges_sig$block_from != edges_sig$block_to)
-  )
-)
-pdf(file.path(OUT_DIR, "modules_A_block_pair_counts.pdf"), width = 8, height = 4.5)
-ggplot(correlation_counts,
-       aes(x = n_correlations, y = fct_reorder(relationship, n_correlations), fill = relationship)) +
-  geom_col(width = 0.65) +
-  geom_text(aes(label = n_correlations), hjust = -0.35, size = 4) +
-  scale_fill_manual(values = c(
-    "Within metagenomic" = BLOCK_COLORS[["Metagenomic"]],
-    "Within metabolomic" = BLOCK_COLORS[["Metabolomic"]],
-    "Between omics" = "purple"
-  )) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
-  labs(title = "Inter- and intra-omics correlations",
-       x = "Number of feature pairs", y = NULL) +
-  theme_classic() +
-  theme(legend.position = "none")
-dev.off()
-
-# B) Network: colour = module, shape = data block, size = weight in module, edge colour = sign of rho
+# Network (top panel): colour = module, shape = data block, size = weight in module, edge colour = sign of rho
 node_data <- module_weights %>% dplyr::select(name = variable, weight)
 V(g)$weight <- abs(node_data$weight[match(V(g)$name, node_data$name)])
 set.seed(112)
@@ -299,26 +276,9 @@ network_plot <- ggraph(g, layout = "kk") +
         plot.title = element_text(face = "bold", size = 14),
         plot.subtitle = element_text(size = 10),
         plot.margin = margin(10, 18, 10, 10))
-ggsave(file.path(OUT_DIR, "modules_B_network.pdf"), network_plot, width = 9, height = 8)
+ggsave(file.path(OUT_DIR, "modules_network.pdf"), network_plot, width = 9, height = 8)
 
-# C) Module values by group (q-values from Wilcoxon + BH)
-module_boxplot <- module_values %>%
-  left_join(module_stats, by = "module") %>%
-  ggplot(aes(x = group, y = value, fill = group)) +
-  geom_boxplot(outlier.shape = NA, width = 0.6, alpha = 0.8) +
-  geom_jitter(width = 0.15, height = 0, size = 1.5) +
-  facet_wrap(~ label, scales = "free_y", nrow = 1) +
-  scale_fill_manual(values = GROUP_COLORS, name = NULL) +
-  scale_x_discrete(labels = c("Water-treated" = "Water", "HA-114-treated" = "HA-114")) +
-  labs(x = NULL, y = "Module value") +
-  theme_classic() +
-  theme(legend.position = "bottom", strip.background = element_blank(),
-        strip.text = element_text(face = "bold"),
-        axis.text.x = element_blank())
-ggsave(file.path(OUT_DIR, "modules_C_boxplots.pdf"), module_boxplot,
-       width = max(6, 2.2 * nrow(module_stats)), height = 4)
-
-# D/E) Weight of each variable inside each module
+# Weight of each variable inside each module (bottom panel)
 feature_group <- tibble(
   variable = colnames(selected),
   higher_group = map_chr(colnames(selected), function(feature) {
@@ -349,7 +309,7 @@ weight_plot <- module_weights %>%
 
 print(weight_plot)
 
-ggsave(file.path(OUT_DIR, "modules_D_weights.pdf"), weight_plot,
+ggsave(file.path(OUT_DIR, "modules_weights.pdf"), weight_plot,
        width = 7, height = 6)
 
 ###------------------------------------------------------------------------------###
@@ -438,6 +398,7 @@ g <- graph_from_data_frame(edges_sig %>%
                              dplyr::select(from, to, rho), directed = FALSE)
 V(g)$block <- str_extract(V(g)$name, "^[^|]+")
 V(g)$label <- str_remove(V(g)$name, "^[^|]+\\|")
+set.seed(112)  # Louvain is randomized
 louvain <- cluster_louvain(g, weights = abs(E(g)$rho))
 V(g)$module <- as.integer(membership(louvain))
 
@@ -461,42 +422,15 @@ module_stats <- module_values %>%
   summarise(p = wilcox.test(value ~ group, exact = FALSE)$p.value, .groups = "drop") %>%
   mutate(q = p.adjust(p, method = "BH"),
          label = paste0("Module ", module, "\nq = ", signif(q, 2)))
+module_stats <- run_module_permutation(X, Y, module_stats, "serum", OUT_DIR, seed = 20261009)
 write.csv(module_stats, file.path(OUT_DIR, "modules_group_tests.csv"), row.names = FALSE)
 write.csv(module_weights %>% mutate(block = str_extract(variable, "^[^|]+"),
                                     variable = str_remove(variable, "^[^|]+\\|")),
           file.path(OUT_DIR, "modules_variable_weights.csv"), row.names = FALSE)
 print(module_stats)
 
-run_pipeline_permutation(X, Y, module_stats$p, "microbiome_serum", OUT_DIR, seed = 20261009)
-
 #### 5. Serum figures ####
-# A) Significant feature correlations by block pair
-correlation_counts <- tibble(
-  relationship = c("Within metagenomic", "Within serum metabolomic", "Between omics"),
-  n_correlations = c(
-    sum(edges_sig$block_from == "Metagenomic" & edges_sig$block_to == "Metagenomic"),
-    sum(edges_sig$block_from == "Metabolomic" & edges_sig$block_to == "Metabolomic"),
-    sum(edges_sig$block_from != edges_sig$block_to)
-  )
-)
-pdf(file.path(OUT_DIR, "modules_A_block_pair_counts.pdf"), width = 8, height = 4.5)
-ggplot(correlation_counts,
-       aes(x = n_correlations, y = fct_reorder(relationship, n_correlations), fill = relationship)) +
-  geom_col(width = 0.65) +
-  geom_text(aes(label = n_correlations), hjust = -0.35, size = 4) +
-  scale_fill_manual(values = c(
-    "Within metagenomic" = BLOCK_COLORS[["Metagenomic"]],
-    "Within serum metabolomic" = BLOCK_COLORS[["Metabolomic"]],
-    "Between omics" = "purple"
-  )) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
-  labs(title = "Inter- and intra-omics correlations",
-       x = "Number of feature pairs", y = NULL) +
-  theme_classic() +
-  theme(legend.position = "none")
-dev.off()
-
-# B) Network: color = module, shape = data block, size = module contribution
+# Network (top panel): color = module, shape = data block, size = module contribution
 node_data <- module_weights %>% dplyr::select(name = variable, weight)
 V(g)$weight <- abs(node_data$weight[match(V(g)$name, node_data$name)])
 set.seed(112)
@@ -532,25 +466,9 @@ network_plot <- ggraph(g, layout = "kk") +
         plot.title = element_text(face = "bold", size = 14),
         plot.subtitle = element_text(size = 10),
         plot.margin = margin(10, 18, 10, 10))
-ggsave(file.path(OUT_DIR, "modules_B_network.pdf"), network_plot, width = 9, height = 8)
+ggsave(file.path(OUT_DIR, "modules_network.pdf"), network_plot, width = 9, height = 8)
 
-# C) Module values by group
-module_boxplot <- module_values %>%
-  left_join(module_stats, by = "module") %>%
-  ggplot(aes(x = group, y = value, fill = group)) +
-  geom_boxplot(outlier.shape = NA, width = 0.6, alpha = 0.8) +
-  geom_jitter(width = 0.15, height = 0, size = 1.5) +
-  facet_wrap(~ label, scales = "free", ncol = 3) +
-  scale_fill_manual(values = GROUP_COLORS, name = NULL) +
-  scale_x_discrete(labels = c("Water-treated" = "Water", "HA-114-treated" = "HA-114")) +
-  labs(x = NULL, y = "Module value") +
-  theme_Publication() +
-  theme(legend.position = "bottom", strip.background = element_blank(),
-        strip.text = element_text(face = "bold"), axis.text.x = element_blank())
-ggsave(file.path(OUT_DIR, "modules_C_boxplots.pdf"), module_boxplot,
-       width = 8, height = 8)
-
-# D) Feature weights, colored by treatment group with the higher mean
+# Feature weights (bottom panel), colored by treatment group with the higher mean
 feature_group <- tibble(
   variable = colnames(selected),
   higher_group = map_chr(colnames(selected), function(feature) {
@@ -578,7 +496,7 @@ weight_plot <- module_weights %>%
   theme_Publication() +
   theme(strip.background = element_blank(), strip.text = element_text(face = "bold"),
         legend.position = "right")
-ggsave(file.path(OUT_DIR, "modules_D_weights.pdf"), weight_plot,
+ggsave(file.path(OUT_DIR, "modules_weights.pdf"), weight_plot,
        width = 14, height = 6)
 
 #----------------------------------------------------------------------------

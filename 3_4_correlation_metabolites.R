@@ -1,16 +1,10 @@
-## Correlations between microbes and metabolites (fecal / serum)
-## Barbara Verhaar, barbara.verhaar@dkfz-heidelberg.de
+## Correlations between microbes and metabolites within HA-114 mice at week 28
+## Figure 6E-F, Supplementary Fig. 23
 
-## Libraries
 ## Load libraries
 library(tidyverse)
-library(ggsci)
 library(ggpubr)
-library(rio)
-library(forcats)
 library(ComplexHeatmap)
-library(Cairo)
-library(microbiome)
 
 # Plot theme
 theme_Publication <- function(base_size=12, base_family="sans") {
@@ -45,21 +39,35 @@ theme_Publication <- function(base_size=12, base_family="sans") {
   
 } 
 
-wrap_label <- function(label, width = 20) {
-  # Insert \n every `width` characters at spaces if possible
-  sapply(label, function(x) {
-    if (is.na(x)) return(NA)
-    paste(strwrap(x, width = width), collapse = "\n")
-  })
+# All n! orderings of 1..n, one per row
+all_permutations <- function(n) {
+  if (n == 1) return(matrix(1L, 1, 1))
+  p <- all_permutations(n - 1)
+  do.call(rbind, lapply(seq_len(n), function(i) cbind(i, ifelse(p >= i, p + 1L, p))))
 }
 
-# Function to calculate correlations and identify significant ones
+# Spearman correlations between bugs and metabolites with exact two-sided
+# permutation p-values. With n = 8 (feces) or 7 (serum) mice, the metabolite
+# values are permuted over all n! orderings of the mice, so the p-value is exact,
+# also with tied values. The smallest possible p-value is 1/n! x (number of
+# orderings with the same |rho|), e.g. 5e-5 for n = 8. Bugs or metabolites that
+# are constant in these mice are dropped. P-values are nominal (not adjusted).
 correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
-  library(Hmisc)
-  mat <- as.matrix(merged_df[, c(bugs, metabolites)])
-  res <- rcorr(mat, type = "spearman")
-  r <- res$r[bugs, metabolites, drop = FALSE]
-  p <- res$P[bugs, metabolites, drop = FALSE]
+  rank_z <- function(X) {
+    X <- X[, apply(X, 2, function(v) length(unique(v)) > 1), drop = FALSE]
+    scale(apply(X, 2, rank)) # Pearson correlation of ranks = Spearman's rho
+  }
+  B <- rank_z(as.matrix(merged_df[, bugs]))
+  M <- rank_z(as.matrix(merged_df[, metabolites]))
+  n <- nrow(B)
+  r <- crossprod(B, M) / (n - 1)
+  perms <- all_permutations(n)
+  n_extreme <- matrix(0, ncol(B), ncol(M), dimnames = dimnames(r))
+  for (k in seq_len(nrow(perms))) {
+    r_perm <- crossprod(B, M[perms[k, ], , drop = FALSE]) / (n - 1)
+    n_extreme <- n_extreme + (abs(r_perm) >= abs(r) - 1e-9)
+  }
+  p <- n_extreme / nrow(perms)
   r_df <- as.data.frame(as.table(r), responseName = "Correlation") %>%
     rename(Bug = Var1, Metabolites = Var2)
   p_df <- as.data.frame(as.table(p), responseName = "P.value") %>%
@@ -67,16 +75,18 @@ correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
   left_join(r_df, p_df, by = c("Bug", "Metabolites"))
 }
 
+p_cutoff <- 0.001 # nominal p-value used to select bugs and metabolites for the heatmaps
+
 
 #----------------------------------------------------------------------------
-# 1. Correlation between microbiome and fecal metabolites // Only week 28 data
+# 1. Correlation between microbiome and fecal metabolites (Supplementary Fig. 23, Figure 6E)
 #----------------------------------------------------------------------------
 
 ## Get microbiome data // all samples from wk 28 (HA114)
-list <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32")
+ha114_ids <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32") # same mice as F1-F8 / S1-S8
 meta <- readRDS("r_out/meta_microbiome.RDS") %>%
   dplyr::select(ID, MouseID, Age_weeks, Group) %>%
-  filter(ID %in% list)
+  filter(ID %in% ha114_ids)
 dim(meta)
 
 mb_raw <- readRDS("r_out/microbiome_filtered.RDS") #only as rel abundance, not log10-transformed; low abundance removed
@@ -98,13 +108,13 @@ mtblts_fec <- mtblts_fec %>%
   tibble::rownames_to_column(var = "ID") %>%
   filter(!ID %in% c("F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16")) %>%
   tibble::column_to_rownames(var = "ID")
-rownames(mtblts_fec) <- list[match(rownames(mtblts_fec), paste0("F", seq_along(list)))] #match the IDs for the metabolites
+rownames(mtblts_fec) <- ha114_ids[match(rownames(mtblts_fec), paste0("F", seq_along(ha114_ids)))] #match the IDs for the metabolites
 head(mtblts_fec)
 dim(mtblts_fec)
 # Select metabolite columns: exclude placeholder columns (X\d+, ID, F_id)
 metabolites_fec <- colnames(mtblts_fec)[!grepl("^X\\d+$|^ID$|^F_id$", colnames(mtblts_fec))]
 
-# Merge the mb dataframe with the pathways dataframe
+# Merge the microbiome and metabolite data
 mtblts_fec$ID <- rownames(mtblts_fec)
 merged_df <- mb_subset %>%
   right_join(mtblts_fec, by = "ID") %>%
@@ -112,11 +122,11 @@ merged_df <- mb_subset %>%
 
 ### Correlations and heatmap ###
 # Calculate correlations and identify significant ones
-correlations <- correlate_bugs_metabolites(merged_df, bugs, metabolites_fec) %>% 
-  mutate(q.value = p.adjust(P.value, method = "fdr"))
-sig_metabolites <- correlations %>% filter(q.value < 0.05) %>% pull(Metabolites) %>% unique()
-# Keep only bugs with at least one strong (|r| > 0.5) and significant (q < 0.05) correlation
-sig_bugs <- correlations %>% filter(q.value < 0.05, abs(Correlation) > 0.5) %>% pull(Bug) %>% unique()
+correlations <- correlate_bugs_metabolites(merged_df, bugs, metabolites_fec)
+write.csv(correlations, "r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28.csv", row.names = FALSE)
+sig_metabolites <- correlations %>% filter(P.value < p_cutoff) %>% pull(Metabolites) %>% unique()
+# Keep only bugs with at least one strong (|r| > 0.5) correlation with p < p_cutoff
+sig_bugs <- correlations %>% filter(P.value < p_cutoff, abs(Correlation) > 0.5) %>% pull(Bug) %>% unique()
 correlations_filtered <- correlations %>% 
   filter(Metabolites %in% sig_metabolites, Bug %in% sig_bugs)
 
@@ -126,15 +136,14 @@ corr_matrix <- correlations_filtered %>%
   pivot_wider(names_from = Bug, values_from = Correlation) %>%
   column_to_rownames("Metabolites")
 
-# Store q-values in a matrix format for cell annotation
-qval_matrix <- correlations_filtered %>%
-  dplyr::select(Bug, Metabolites, q.value) %>%
-  pivot_wider(names_from = Bug, values_from = q.value) %>%
+# Store p-values in a matrix format for cell annotation
+pval_matrix <- correlations_filtered %>%
+  dplyr::select(Bug, Metabolites, P.value) %>%
+  pivot_wider(names_from = Bug, values_from = P.value) %>%
   column_to_rownames("Metabolites")
 
 # Define color scheme
 col_fun_fec <- circlize::colorRamp2(c(-1, 0, 1), c("#8DA0CB", "white", "#FC8D62"))
-wrapped_labels <- wrap_label(rownames(corr_matrix), width = 100)
 
 # Create the ComplexHeatmap with transposed matrix
 heatmap_bugs_metabol_feces <- Heatmap(
@@ -145,13 +154,13 @@ heatmap_bugs_metabol_feces <- Heatmap(
   na_col = "grey95",  # Color for NA values
   layer_fun = function(j, i, x, y, width, height, fill) {   # Add significance stars
     corr_v <- ComplexHeatmap::pindex(as.matrix(corr_matrix), i, j)
-    qval_v <- ComplexHeatmap::pindex(as.matrix(qval_matrix), i, j)
-    l1 <- !is.na(corr_v) & qval_v < 0.001
-    l2 <- !is.na(corr_v) & qval_v >= 0.001 & qval_v < 0.01
-    l3 <- !is.na(corr_v) & qval_v >= 0.01 & qval_v < 0.05
-    if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 15), vjust = 0.75)
-    if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 15), vjust = 0.75)
-    if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 15), vjust = 0.75)
+    pval_v <- ComplexHeatmap::pindex(as.matrix(pval_matrix), i, j)
+    l1 <- !is.na(corr_v) & pval_v < 0.001
+    l2 <- !is.na(corr_v) & pval_v >= 0.001 & pval_v < 0.01
+    l3 <- !is.na(corr_v) & pval_v >= 0.01 & pval_v < 0.05
+    if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 10), vjust = 0.75)
+    if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 10), vjust = 0.75)
+    if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 10), vjust = 0.75)
   },
   cluster_rows = TRUE,
   cluster_columns = TRUE,
@@ -163,29 +172,27 @@ heatmap_bugs_metabol_feces <- Heatmap(
   column_names_gp = gpar(fontsize = 12),
   row_names_rot = 0,
   column_names_rot = 45,
-  width = unit(ncol(corr_matrix) * 5, "mm"),
+  width = unit(ncol(corr_matrix) * 7, "mm"),
   height = unit(nrow(corr_matrix) * 7, "mm")
 )
 
-print(heatmap_bugs_metabol_feces)
-
-lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***","****"), type = "points", 
-                       labels = c("<0.05", "<0.01", "<0.001", "<0.001"),
+lgd_sig_metab = Legend(title = "p-value", pch = c("*","**","***"), type = "points",
+                       labels = c("<0.05", "<0.01", "<0.001"),
                        legend_gp = gpar(fontsize = 8))
-heatmap_anno_fec_metab <- draw(heatmap_bugs_metabol_feces, annotation_legend_list = list(lgd_sig_metab))
-
 heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(5, 30, 10, 5), "mm"), # bottom, left, top, right padding
+  background = "transparent" 
 )
 )
 ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28.png", plot = as_ggplot(heatmap_grob),
        device = "png", dpi = 300,
-       width = 17, height = 20, limitsize = FALSE, bg = "white")
+       width = ncol(corr_matrix) * 7 / 25.4 + 8, height = nrow(corr_matrix) * 7 / 25.4 + 5,
+       limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
-# Subsetting the heatmap
+# Subset of the fecal heatmap: 10 left- and rightmost microbes (Figure 6E)
 #----------------------------------------------------------------------------
 
 pdf(NULL)
@@ -196,15 +203,15 @@ dev.off()
 
 # Get 15 right most and leftmost
 n_cols <- length(col_ord)
-if (n_cols > 40) {
-  keep_cols <- c(col_ord[1:15], col_ord[(n_cols - 14):n_cols])
+if (n_cols > 30) {
+  keep_cols <- c(col_ord[1:10], col_ord[(n_cols - 9):n_cols])
 } else {
   keep_cols <- col_ord
 }
 
 # Subset BOTH matrices using those exact column indices (keep original row order so row_dend aligns)
 corr_sub <- as.matrix(corr_matrix)[, keep_cols]
-qval_sub <- as.matrix(qval_matrix)[, keep_cols]
+pval_sub <- as.matrix(pval_matrix)[, keep_cols]
 
 # Draw the final heatmap with aligned asterisks and identical row/column ordering
 heatmap_bugs_metabol_feces_subset <- Heatmap(
@@ -215,13 +222,13 @@ heatmap_bugs_metabol_feces_subset <- Heatmap(
   na_col = "grey95",
   layer_fun = function(j, i, x, y, width, height, fill) {
     corr_v <- ComplexHeatmap::pindex(corr_sub, i, j)
-    qval_v <- ComplexHeatmap::pindex(qval_sub, i, j)
-    l1 <- !is.na(corr_v) & qval_v < 0.001
-    l2 <- !is.na(corr_v) & qval_v >= 0.001 & qval_v < 0.01
-    l3 <- !is.na(corr_v) & qval_v >= 0.01 & qval_v < 0.05
-    if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 15), vjust = 0.75)
-    if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 15), vjust = 0.75)
-    if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 15), vjust = 0.75)
+    pval_v <- ComplexHeatmap::pindex(pval_sub, i, j)
+    l1 <- !is.na(corr_v) & pval_v < 0.001
+    l2 <- !is.na(corr_v) & pval_v >= 0.001 & pval_v < 0.01
+    l3 <- !is.na(corr_v) & pval_v >= 0.01 & pval_v < 0.05
+    if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 10), vjust = 0.75)
+    if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 10), vjust = 0.75)
+    if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 10), vjust = 0.75)
   },
   cluster_rows = row_dend,   # Exact row tree & order from your original heatmap
   cluster_columns = FALSE,   # Preserves the exact 20 left + 20 right order
@@ -233,26 +240,24 @@ heatmap_bugs_metabol_feces_subset <- Heatmap(
   column_names_gp = gpar(fontsize = 12),
   row_names_rot = 0,
   column_names_rot = 45,
-  width = unit(ncol(corr_sub) * 5, "mm"),
+  width = unit(ncol(corr_sub) * 7, "mm"),
   height = unit(nrow(corr_sub) * 7, "mm")
 )
-
-print(heatmap_bugs_metabol_feces_subset)
-
-heatmap_anno_fec_metab_sub <- draw(heatmap_bugs_metabol_feces_subset, annotation_legend_list = list(lgd_sig_metab))
 
 heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces_subset, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(0, 25, 0, 5), "mm"), # bottom, left, top, right padding
+  background = "transparent" 
 )
 )
 ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28_subset.png", plot = as_ggplot(heatmap_grob),
        device = "png", dpi = 300,
-       width = 13, height = 17, limitsize = FALSE, bg = "white")
+       width = ncol(corr_sub) * 7 / 25.4 + 8, height = nrow(corr_sub) * 7 / 25.4 + 5,
+       limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
-# 2. Correlation between microbiome and serum metabolites // Only week 28 data
+# 2. Correlation between microbiome and serum metabolites (Figure 6F)
 #----------------------------------------------------------------------------
 
 mb_raw <- readRDS("r_out/microbiome_filtered.RDS") #only as rel abundance, not log10-transformed; low abundance removed
@@ -274,7 +279,7 @@ mtblts_ser <- mtblts_ser %>%
   tibble::rownames_to_column(var = "ID") %>%
   filter(! ID %in% c("S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16")) %>%
   tibble::column_to_rownames(var = "ID")
-rownames(mtblts_ser) <- list[match(rownames(mtblts_ser), paste0("S", seq_along(list)))] #match the IDs for the metabolites
+rownames(mtblts_ser) <- ha114_ids[match(rownames(mtblts_ser), paste0("S", seq_along(ha114_ids)))] #match the IDs for the metabolites
 mtblts_ser <- mtblts_ser %>%
   filter(!rownames(.) == "L29")  # L29 outlier
 head(mtblts_ser)
@@ -282,7 +287,7 @@ dim(mtblts_ser)
 # Select metabolite columns: exclude placeholder columns (X\d+, ID, F_id)
 metabolites_ser <- colnames(mtblts_ser)[!grepl("^X\\d+$|^ID$|^F_id$", colnames(mtblts_ser))]
 
-# Merge the mb dataframe with the pathways dataframe
+# Merge the microbiome and metabolite data
 mtblts_ser$ID <- rownames(mtblts_ser)
 merged_df_ser <- mb_subset_ser %>%
   right_join(mtblts_ser, by = "ID") %>%
@@ -290,12 +295,12 @@ merged_df_ser <- mb_subset_ser %>%
 
 ### Correlations and heatmap ###
 # Calculate correlations and identify significant ones
-correlations_ser <- correlate_bugs_metabolites(merged_df_ser, bugs_ser, metabolites_ser) %>% 
-  mutate(q.value = p.adjust(P.value, method = "fdr"))
-sig_metabolites_ser <- correlations_ser %>% filter(q.value < 0.05) %>% pull(Metabolites) %>% unique()
-# Keep only bugs with at least one strong (|r| > 0.5) and significant (q < 0.05) correlation
-# Using same threshold as fecal correlations for consistency
-sig_bugs_ser <- correlations_ser %>% filter(q.value < 0.05, abs(Correlation) > 0.5) %>% pull(Bug) %>% unique()
+correlations_ser <- correlate_bugs_metabolites(merged_df_ser, bugs_ser, metabolites_ser)
+write.csv(correlations_ser, "r_out_metabolites_serum/correlation_microbes_metabolites_serum_w28.csv", row.names = FALSE)
+sig_metabolites_ser <- correlations_ser %>% filter(P.value < p_cutoff) %>% pull(Metabolites) %>% unique()
+# Keep only bugs with at least one strong (|r| > 0.5) correlation with p < p_cutoff
+# (same thresholds as the fecal correlations)
+sig_bugs_ser <- correlations_ser %>% filter(P.value < p_cutoff, abs(Correlation) > 0.5) %>% pull(Bug) %>% unique()
 correlations_ser_filtered <- correlations_ser %>% 
   filter(Metabolites %in% sig_metabolites_ser, Bug %in% sig_bugs_ser)
 
@@ -305,10 +310,10 @@ corr_matrix_ser <- correlations_ser_filtered %>%
   pivot_wider(names_from = Bug, values_from = Correlation) %>%
   column_to_rownames("Metabolites")
 
-# Store q-values in a matrix format for cell annotation
-qval_matrix_ser <- correlations_ser_filtered %>%
-  dplyr::select(Bug, Metabolites, q.value) %>%
-  pivot_wider(names_from = Bug, values_from = q.value) %>%
+# Store p-values in a matrix format for cell annotation
+pval_matrix_ser <- correlations_ser_filtered %>%
+  dplyr::select(Bug, Metabolites, P.value) %>%
+  pivot_wider(names_from = Bug, values_from = P.value) %>%
   column_to_rownames("Metabolites")
 
 # Define color scheme
@@ -323,10 +328,10 @@ heatmap_bugs_metabol_ser <- Heatmap(
   na_col = "grey95",  # Color for NA values
   layer_fun = function(j, i, x, y, width, height, fill) {   # Add significance stars
     corr_v <- ComplexHeatmap::pindex(as.matrix(corr_matrix_ser), i, j)
-    qval_v <- ComplexHeatmap::pindex(as.matrix(qval_matrix_ser), i, j)
-    l1 <- !is.na(corr_v) & qval_v < 0.001
-    l2 <- !is.na(corr_v) & qval_v >= 0.001 & qval_v < 0.01
-    l3 <- !is.na(corr_v) & qval_v >= 0.01 & qval_v < 0.05
+    pval_v <- ComplexHeatmap::pindex(as.matrix(pval_matrix_ser), i, j)
+    l1 <- !is.na(corr_v) & pval_v < 0.001
+    l2 <- !is.na(corr_v) & pval_v >= 0.001 & pval_v < 0.01
+    l3 <- !is.na(corr_v) & pval_v >= 0.01 & pval_v < 0.05
     if (any(l1)) grid.text("***", x[l1], y[l1], gp = gpar(fontsize = 15), vjust = 0.75)
     if (any(l2)) grid.text("**", x[l2], y[l2], gp = gpar(fontsize = 15), vjust = 0.75)
     if (any(l3)) grid.text("*", x[l3], y[l3], gp = gpar(fontsize = 15), vjust = 0.75)
@@ -344,22 +349,19 @@ heatmap_bugs_metabol_ser <- Heatmap(
   width = unit(ncol(corr_matrix_ser) * 8, "mm"),
   height = unit(nrow(corr_matrix_ser) * 12, "mm")
 )
-heatmap_bugs_metabol_ser
-
-lgd_sig_metab = Legend(title = "q-value", pch = c("*","**","***","****"), type = "points", 
-                       labels = c("<0.05", "<0.01", "<0.001", "<0.001"),
+lgd_sig_metab = Legend(title = "p-value", pch = c("*","**","***"), type = "points",
+                       labels = c("<0.05", "<0.01", "<0.001"),
                        legend_gp = gpar(fontsize = 8))
-heatmap_anno_ser_metab <- draw(heatmap_bugs_metabol_ser, annotation_legend_list = list(lgd_sig_metab))
-
 heatmap_grob_ser <- grid.grabExpr(draw(
   heatmap_bugs_metabol_ser, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(2, 15, 5, 2), "mm"), # bottom, left, top, right padding
+  background = "transparent"
 )
 )
 ggsave("r_out_metabolites_serum/correlation_microbes_metabolites_serum_w28.png", plot = as_ggplot(heatmap_grob_ser),
        device = "png", dpi = 300,
-       width = 10, height = nrow(corr_matrix_ser) * 0.15 + 5, limitsize = FALSE, bg = "white")
+       width = 10, height = nrow(corr_matrix_ser) * 0.15 + 5, limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
 # END

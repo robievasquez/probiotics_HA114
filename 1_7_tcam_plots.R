@@ -1,12 +1,8 @@
-# TCAM plots HA-114 project
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
+# TCAM plots HA-114 project - Figure 5F-G, Supplementary Fig. 15
 
 ## Libraries
 library(tidyverse)
-library(ggplot2)
-library(ggpubr)
 library(vegan)
-library(ggsci)
 
 theme_Publication <- function(base_size=14, base_family="sans") {
   library(grid)
@@ -53,23 +49,19 @@ plot_loadings <- function(data, title) {
     theme(axis.text = element_text(size = 12))
 }
 
-## Load data
-tcam <- read.csv("r_out/tcam/pythonoutput/df_plot.csv") %>% 
-  select(1:17) %>% 
+## Load data (TCAM output of 1_6_tcam.py; column names like "F1:16.31%")
+tcam <- read.csv("r_out/tcam/pythonoutput/df_plot.csv", check.names = FALSE) %>%
   mutate(Group = fct_relevel(Group, "Control"))
-head(tcam)
-load <- read.csv("r_out/tcam/pythonoutput/df_loadings.csv")
-head(load)
-mb <- readRDS("r_out/imputed_microbiome_data.RDS")
-meta <- readRDS("r_out/meta_microbiome.RDS")
+load <- read.csv("r_out/tcam/pythonoutput/df_loadings.csv", check.names = FALSE)
+names(load)[1] <- "X"
+mb <- readRDS("r_out/tcam_input.RDS")
 
-## PERMANOVAs ##
-tcam <- tcam %>% filter(Age_weeks == 5) 
-f1n <- names(tcam)[7]
-f2n <- names(tcam)[8]
+f1n <- grep("^F1:", names(tcam), value = TRUE)
+f2n <- grep("^F2:", names(tcam), value = TRUE)
 
+## PERMANOVA on the first two TCAM factors (one row per mouse) ##
+tcam <- tcam %>% filter(Age_weeks == 5)
 set.seed(1234)
-# PERMANOVA for overall group effect
 tcam_dist <- tcam %>% select(all_of(c(f1n, f2n))) %>% dist(method = "euclidean")
 (permanova_group <- adonis2(tcam_dist ~ Group, data = tcam, permutations = 999, method = "euclidean", by = "term"))
 
@@ -87,8 +79,8 @@ plot_tcam <- ggplot(data = tcam, aes(x = .data[[f1n]], y = .data[[f2n]],
   scale_fill_manual(name = "Group",
                     values = c("Control" = "#E5C494", "HA114" = "#E78AC3"),
                     labels = c("Control" = "Water-treated", "HA114" = "HA114-treated")) +
-  labs(x=str_c(str_replace(f1n, "[.]", " "), "%"),
-       y=str_c(str_replace(f2n, "[.]", " "), "%")) +
+  labs(x = str_replace(f1n, ":", " "),
+       y = str_replace(f2n, ":", " ")) +
   annotate("text", x = -Inf, y = Inf, 
            label = annotation_text,
            hjust = -0.1, vjust = 1, 
@@ -104,91 +96,36 @@ ggsave("r_out/tcam/f1f2_scatter.png", plot_tcam, device = "png",bg = "white",
        height = 6, width = 5, units = "in", dpi = 300)
 
 
-## Loading of component plots ##
-head(load)
-names(load)[1:10]
+## Loadings of TCAM factor 1: top 10 highest and lowest (Figure 5G) ##
 last <- nrow(load)
-min10 <- last - 9
 f1 <- load %>% select(X, all_of(f1n)) %>% arrange(-.data[[f1n]])
-f1 <- f1[c(1:10, min10:last),]
-f2 <- load %>% select(X, all_of(f2n)) %>% arrange(-.data[[f2n]])
-f2 <- f2[c(1:10, min10:last),]
+f1 <- f1[c(1:10, (last - 9):last), ]
 
 (f1plot <- plot_loadings(f1, "TCAM F1"))
-ggsave("r_out/tcam/loading_pc1.png", f1plot, device = "png",bg = "white", 
+ggsave("r_out/tcam/loading_pc1.png", f1plot, device = "png", bg = "white",
        height = 6, width = 5, units = "in", dpi = 300)
 
-(f2plot <- plot_loadings(f2, "TCAM F2"))
-ggsave("r_out/tcam/loading_pc2.png", f2plot, device = "png",bg = "white", 
-       height = 7, width = 8, units = "in", dpi = 300)
-
-## Lineplots ##
-f1 <- load %>% select(X, all_of(f1n)) %>% arrange(-.data[[f1n]])
-f1 <- f1[c(1:6, (last-5):last),]
-pseudocounts <- mb %>%  select(any_of(f1$X)) %>%
-  summarise(across(everything(), ~ min(.x[.x > 0], na.rm = TRUE) / 2))
-mbsel <- mb %>% ungroup(.) %>% select(any_of(f1$X), ID, Group, Age_weeks) %>%
-  mutate( across(f1$X, ~log10(.x + pseudocounts[[cur_column()]]))
-  ) %>%
-  rename_at(c(f1$X), ~str_remove(.x, " \\(.*\\)$"))
-
-means_ses <- mbsel %>% # Calculate means and standard deviations per Genotype
-  group_by(Group, Age_weeks) %>%
-  summarise(across(1:12, list(mean = ~mean(.x, na.rm = TRUE), 
-                              se = ~(sd(.x, na.rm = TRUE) / sqrt(n())))))
-means_ses
-
-means_ses_long <- means_ses %>% # to long format for plotting
-  pivot_longer(cols = c(-Group, -Age_weeks), 
-               names_to = c("microbe", ".value"), names_sep = "_")
-mbsel_long <- mbsel %>%
-  pivot_longer(cols = c(-ID, -Group, -Age_weeks), 
-               names_to = "microbe", values_to = "value")
-
-order <- c("Mucispirillum schaedleri", "Helicobacter hepaticus", "Clostridium sp. C45",
-           "Blautia coccoides", "Enterocloster bolteae", "Blautia pseudococcoides",
-           "Duncaniella sp. C9", "Turicibacter faecis",
-           "Leptogranulimonas caecicola", "Akkermansia muciniphila", "Ligilactobacillus murinus",
-           "Lacticaseibacillus rhamnosus")
-
-means_ses_long$microbe <- factor(means_ses_long$microbe, levels = order)
-mbsel_long$microbe <- factor(mbsel_long$microbe, levels = order)
-
-group_lineplots <- ggplot(means_ses_long, aes(x = Age_weeks, y = mean, 
-                                              group = Group, color = Group)) +
-  geom_line() +
-  geom_point(size = 0.5) +
-  geom_jitter(data = mbsel_long, aes(x = Age_weeks, y = value, color = Group),
-              width = 0.1, alpha = 0.7) +
-  scale_color_manual(values = c("Control" = "#E5C494", "HA114" = "#E78AC3"),
-                     labels = c("Control" = "Water-treated", "HA114" = "HA114-treated")) +
-  geom_errorbar(aes(ymin = mean - se, ymax = mean + se), width = 0.2) +
-  labs(title = "Abundance over time: Water-treated vs HA114-treated",
-       x = "Age (weeks)",
-       y = "log10(relative abundance)") +
-  facet_wrap(~ microbe, scales = "free", nrow = 5) +
-  theme_Publication() +
-  theme(strip.text = element_text(size = 10))
-
-print(group_lineplots)
-
-ggsave("r_out/tcam/lineplots_abundance.png", group_lineplots, device = "png",bg = "white", 
-       height = 11, width = 8, units = "in", dpi = 300)
-
-# for A mucin, L. rham, and L murinus only as supp
-
+## Abundance over time of selected F1 species (Supplementary Fig. 15) ##
 selected_microbes <- c(
-  "Akkermansia muciniphila", 
+  "Akkermansia muciniphila",
   "Ligilactobacillus murinus",
   "Lacticaseibacillus rhamnosus"
 )
 
-means_filtered <- means_ses_long %>%
-  dplyr::filter(microbe %in% selected_microbes)
+# log10 relative abundance with half-minimum pseudocount per species
+pseudocounts <- mb %>% select(all_of(selected_microbes)) %>%
+  summarise(across(everything(), ~ min(.x[.x > 0], na.rm = TRUE) / 2))
+mbsel <- mb %>% ungroup() %>% select(all_of(selected_microbes), ID, Group, Age_weeks) %>%
+  mutate(across(all_of(selected_microbes), ~ log10(.x + pseudocounts[[cur_column()]])))
 
-raw_filtered <- mbsel_long %>%
-  dplyr::filter(microbe %in% selected_microbes)
+raw_filtered <- mbsel %>%
+  pivot_longer(cols = all_of(selected_microbes), names_to = "microbe", values_to = "value")
+means_filtered <- raw_filtered %>%
+  group_by(Group, Age_weeks, microbe) %>%
+  summarise(mean = mean(value, na.rm = TRUE),
+            se = sd(value, na.rm = TRUE) / sqrt(n()), .groups = "drop")
 
+set.seed(1234)
 group_lineplots_2 <- ggplot(means_filtered, aes(x = Age_weeks, y = mean, group = Group, color = Group)) +
   geom_jitter(
     data = raw_filtered, 

@@ -1,13 +1,11 @@
-## Beta diversity based on Bray-Curtis ##
+## FMT donors (16S): beta diversity based on Bray-Curtis - Figure 3A-D ##
 
-# Set seets
 set.seed(1234)
 
 # Load Packages
 library(tidyverse)
 library(vegan)
 library(ggpubr)
-library(ggsci)
 
 # Theme function
 theme_Publication <- function(base_size=14, base_family="sans") {
@@ -42,9 +40,12 @@ theme_Publication <- function(base_size=14, base_family="sans") {
   
 }
 
-# Load data from QIIME2
-meta <- read_tsv("../data/metadata.tsv")
-dat <- read_tsv("../data/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
+out_dir <- "r_out/fmt_donor"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Load data from QIIME 2 (core metrics of the SILVA ampliseq run, rarefied to 15,427 reads)
+meta <- read_tsv("data/data_2/metadata_16s.tsv")
+dat <- read_tsv("data/qiime2_silva/diversity/beta_diversity/bray_curtis_distance_matrix.tsv")
 
 # Clean data
 dist_mat <- as.matrix(column_to_rownames(dat, var = names(dat)[1]))
@@ -61,16 +62,24 @@ subset_dist <- function(dist_mat, meta, ids) {
   list(dist = d, meta = m)
 }
 
-# Helper: run PERMANOVA for a given grouping variable
-run_permanova <- function(dist_mat, meta, group_var) {
+# Helper: run PERMANOVA (9,999 permutations, seeded) for a given model formula;
+# returns one row per model term
+run_permanova <- function(dist_mat, meta, rhs, label) {
   ids <- rownames(meta)
   sub <- subset_dist(dist_mat, meta, ids)
-  permanova <- adonis2(as.formula(paste("sub$dist ~", group_var)), data = sub$meta, permutations = 999, add = "cailliez")
-  list(r2 = permanova$R2[1], p_raw = permanova$`Pr(>F)`[1])
+  set.seed(1234)
+  permanova <- adonis2(as.formula(paste("sub$dist ~", rhs)), data = sub$meta,
+                       permutations = 9999, add = "cailliez", by = "terms")
+  as.data.frame(permanova) |>
+    rownames_to_column("term") |>
+    filter(!term %in% c("Residual", "Total")) |>
+    transmute(comparison = label, term, df = Df, R2, F, p = `Pr(>F)`)
 }
 
-# Helper: run PCoA and produce a plot, given a (possibly FDR-adjusted) p-value
-# Helper: run PCoA and produce a plot, given a named vector of colors
+# Helper: format a p-value for the plot subtitle (smallest possible p = 1e-4)
+fmt_p <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", round(p, 3)))
+
+# Helper: run PCoA and produce a plot, given a PERMANOVA p-value and named colors
 plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val, palette) {
   ids <- rownames(meta)
   sub <- subset_dist(dist_mat, meta, ids)
@@ -96,7 +105,7 @@ plot_pcoa <- function(dist_mat, meta, group_var, title, r2, p_val, palette) {
     theme(legend.text = element_text(size = 14)) +
     labs(
       title = title,
-      subtitle = paste0("R² = ", round(r2, 3), ", p = ", round(p_val, 3)),
+      subtitle = paste0("R² = ", round(r2, 3), ", ", fmt_p(p_val)),
       x = paste0("PCo1 (", var_explained[1], "%)"),
       y = paste0("PCo2 (", var_explained[2], "%)")
     )
@@ -131,42 +140,53 @@ meta_grouped <- meta %>%
   mutate(Group = factor(paste(Genotype, Sex),
                         levels = c("WT Male", "WT Female", "TDP43 Male", "TDP43 Female")))
 
-# Run PERMANOVA for all 4 comparisons, then FDR-correct the p-values together
-pn_genotype <- run_permanova(dist_mat, meta, "Genotype")
-pn_sex_wt <- run_permanova(dist_mat, meta_wt, "Sex")
-pn_sex_tdp43 <- run_permanova(dist_mat, meta_tdp43, "Sex")
-pn_grouped <- run_permanova(dist_mat, meta_grouped, "Group")
+# Run PERMANOVA for the 4 plotted comparisons (no multiple-testing correction)
+pn <- bind_rows(
+  run_permanova(dist_mat, meta, "Genotype", "Genotype (all donors)"),
+  run_permanova(dist_mat, meta_wt, "Sex", "Sex within WT"),
+  run_permanova(dist_mat, meta_tdp43, "Sex", "Sex within TDP43"),
+  run_permanova(dist_mat, meta_grouped, "Group", "Four groups (genotype and sex)")
+)
 
-p_adj <- p.adjust(c(pn_genotype$p_raw, pn_sex_wt$p_raw, pn_sex_tdp43$p_raw, pn_grouped$p_raw), method = "fdr")
+# Two-way PERMANOVA with the Genotype x Sex interaction (sequential terms)
+pn_interaction <- run_permanova(dist_mat, meta, "Genotype * Sex", "Two-way: Genotype * Sex")
+
+permanova_res <- bind_rows(pn, pn_interaction)
+print(permanova_res)
+write.csv(permanova_res, file.path(out_dir, "permanova_results.csv"), row.names = FALSE)
 
 # Plot 1: Genotype (WT vs TDP43), all samples
-p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn_genotype$r2, p_adj[1], pal_genotype)
+p_genotype <- plot_pcoa(dist_mat, meta, "Genotype", "WT vs TDP43 Donors", pn$R2[1], pn$p[1], pal_genotype)
 print(p_genotype)
 
 # Plot 2: Sex difference within WT
-p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "WT Male vs WT Female Donors", pn_sex_wt$r2, p_adj[2], pal_sex_wt)
+p_sex_wt <- plot_pcoa(dist_mat, meta_wt, "Sex", "WT Male vs WT Female Donors", pn$R2[2], pn$p[2], pal_sex_wt)
 print(p_sex_wt)
 
 # Plot 3: Sex difference within TDP43
-p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn_sex_tdp43$r2, p_adj[3], pal_sex_tdp)
+p_sex_tdp43 <- plot_pcoa(dist_mat, meta_tdp43, "Sex", "TDP43 Male vs TDP43 Female Donors", pn$R2[3], pn$p[3], pal_sex_tdp)
 print(p_sex_tdp43)
 
-# Plot 4: Genotype and sex groups
-p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn_grouped$r2, p_adj[4], pal_grouped)
+# Plot 4: Genotype and sex groups (four-group PERMANOVA; interaction term added to the subtitle)
+int_row <- filter(pn_interaction, term == "Genotype:Sex")
+p_grouped <- plot_pcoa(dist_mat, meta_grouped, "Group", "Genotype and Sex", pn$R2[4], pn$p[4], pal_grouped)
 p_grouped <- p_grouped +
+  labs(subtitle = paste0("R² = ", round(pn$R2[4], 3), ", ", fmt_p(pn$p[4]),
+                         "\nGenotype × Sex: R² = ", round(int_row$R2, 3),
+                         ", ", fmt_p(int_row$p))) +
   guides(color = guide_legend(nrow = 2, byrow = TRUE))
 print(p_grouped)
 
-# Plot 5: Combine Plots 1-3
+# Plot 5: Combine Plots 1-4
 p_bray_all <- ggarrange(p_genotype, p_sex_wt, p_sex_tdp43, p_grouped, nrow = 1, align = "hv")
 print(p_bray_all)
 
 # Save the plots
-ggsave("../r_out/bray_pcoa_geno.tif", p_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
-ggsave("../r_out/bray_pcoa_all_new_col.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
+ggsave("r_out/fmt_donor/bray_pcoa_geno.tif", p_genotype, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_wt_sex.tif", p_sex_wt, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_tdp_sex.tif", p_sex_tdp43, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_genotype_sex.tif", p_grouped, device = "tiff", units = "in", height = 6, width = 7, bg = "white")
+ggsave("r_out/fmt_donor/bray_pcoa_all.png", p_bray_all, device = "png", units = "in", height = 7, width = 21, bg = "white", dpi = 300)
 
 # ==============================================================================
 # End

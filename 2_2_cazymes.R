@@ -1,5 +1,4 @@
-# Cayman analyses
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
+# CAZyme analyses (Cayman, CPM) - Figure 5I, Supplementary Figs. 18-19, Supplementary Table 5
 
 # Library
 library(tidyverse)
@@ -44,23 +43,18 @@ theme_Publication <- function(base_size=12, base_family="sans") {
   
 } 
 
-res_dir <- "r_out/cazyme"
+dir.create("r_out/cazymes/linda", recursive = TRUE, showWarnings = FALSE)
 
 # Data
-cayman <- rio::import("families_cpm_table.tsv")
-head(cayman)[1:5,1:5]
+cayman <- rio::import("data/families_cpm_table.tsv")
 rownames(cayman) <- cayman$family
 cayman$family <- NULL
 cayman <- as.data.frame(t(as.matrix(cayman)))
 cayman[is.na(cayman)] <- 0
-names(cayman)
-dim(cayman)
-head(cayman)[1:5,1:5]
 cayman$sampleID <- rownames(cayman)
-fam <- ncol(cayman)
 meta <- readRDS("r_out/meta_microbiome.RDS")
 
-# --- Beta diversity: CAZyme families ---
+# --- Beta diversity: CAZyme families (Supplementary Fig. 18) ---
 # Prepare numeric matrix (all families, unfiltered)
 caz_mat <- cayman[, setdiff(names(cayman), "sampleID")]
 caz_mat <- caz_mat[rownames(caz_mat) %in% meta$ID, ]
@@ -76,9 +70,7 @@ caz <- caz_mat[week14_21_ids, , drop = FALSE]
 bray_caz <- vegan::vegdist(caz, method = 'bray')
 set.seed(14)
 pcoord_caz <- ape::pcoa(bray_caz, correction = "cailliez")
-str(pcoord_caz$values)
 expl_variance_caz <- pcoord_caz$values$Rel_corr_eig * 100
-head(expl_variance_caz)
 dbray_caz <- pcoord_caz$vectors[, c('Axis.1', 'Axis.2')]
 dbray_caz <- as.data.frame(dbray_caz)
 dbray_caz$ID <- rownames(dbray_caz)
@@ -133,7 +125,7 @@ res_caz <- dbray_caz |>
 ggsave("r_out/cazymes/bdiv_bray_5_14_21.png", plot = pl_caz,
        device = "png", bg = "white", height = 5, width = 10, units = "in", dpi = 300)
 
-# --- CAZy FAMILY ABUNDANCE DIFFERENCES: HA114 vs Control (LinDA) ---
+# --- CAZy family abundance differences: HA114 vs Control per week (LinDA; Figure 5I, Supplementary Table 5) ---
 # LinDA (Linear model for Differential Abundance) from MicrobiomeStat.
 # log2FoldChange direction follows factor reference levels set below:
 #   Group: ref = "Control" → positive log2FC = Higher in HA114
@@ -145,7 +137,7 @@ grp_colors <- c(
 )
 
 # Plot helpers
-make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
+make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 5) {
   wx_res |>
     mutate(
       qval = as.numeric(as.character(qval)),
@@ -159,47 +151,36 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
       ),
       sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
       feature   = fct_reorder(as.character(feature), diff)
-    )
+    ) |>
+    # Label only the n_labels significant families with the lowest p-value
+    # in each direction
+    group_by(direction) |>
+    mutate(show_label = !is.na(qval) & qval < 0.05 &
+             rank(ifelse(!is.na(qval) & qval < 0.05, pval, Inf), ties.method = "first") <= n_labels) |>
+    ungroup()
 }
 
-wx_volcano_caz <- function(plot_df, title, xlab, col_vals) {
+wx_volcano_caz <- function(plot_df, title, xlab, col_vals, x_lim = NULL) {
   ggplot(plot_df, aes(x = diff, y = -log10(pval), color = color_grp)) +
     geom_hline(yintercept = -log10(0.05), linetype = "dashed", color = "grey50") + 
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
     geom_point(alpha = 0.7, size = 3) +
     geom_text_repel(
-      data = subset(plot_df, qval < 0.05 & (diff <= -2 | diff >= 2)),
+      data = subset(plot_df, show_label),
       aes(label = stringr::str_wrap(as.character(feature), width = 20)),
       colour = "black",
       size = 4, 
-      max.overlaps = 20
+      max.overlaps = 20,
+      seed = 1234
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
+    scale_x_continuous(limits = x_lim) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
     theme_Publication() +
     theme(axis.title = element_text(size = 12),
           axis.text = element_text(size = 12),
           legend.text = element_text(size = 14)) +
     guides(color = guide_legend(nrow = 2, byrow = TRUE))
-}
-
-wx_barplot_caz <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
-  # 1. Filter based on significance criteria AND effect size magnitude
-  plot_df_sig <- if (q_only) {
-    dplyr::filter(plot_df, sig == "q < 0.05", (diff <= -2 | diff >= 2)) 
-  } else {
-    dplyr::filter(plot_df, sig != "ns", (diff < -0.5 | diff > 0.5))
-  }
-  if (nrow(plot_df_sig) == 0) {
-    return(list(plot = NULL, n = 0))
-  }
-  p <- ggplot2::ggplot(plot_df_sig, ggplot2::aes(x = diff, y = stats::reorder(feature, diff), fill = color_grp)) +
-    ggplot2::geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    ggplot2::geom_col() +
-    ggplot2::scale_fill_manual(values = col_vals, name = NULL) +
-    ggplot2::labs(x = xlab, y = NULL, title = title) +
-    theme_Publication()
-  list(plot = p, n = nrow(plot_df_sig))
 }
 
 # Metadata aligned to the CAZyme samples (cayman rows are already keyed by sampleID)
@@ -213,7 +194,7 @@ metadata_subset$Group <- relevel(factor(metadata_subset$Group), ref = "Control")
 mb_linda <- t(as.matrix(cayman[common_samples_linda, setdiff(names(cayman), "sampleID")]))
 
 # Helper: prevalence filter + LinDA linear model.
-# term: the coefficient to extract (e.g. "GroupALS", "SexFemale").
+# term: the coefficient to extract (e.g. "GroupHA114").
 run_linda <- function(counts, col_data, formula, term) {
   cts  <- counts[, rownames(col_data)]
   keep <- rowMeans(cts > 0) >= 0.1
@@ -232,55 +213,36 @@ run_linda <- function(counts, col_data, formula, term) {
     dplyr::select(feature, diff = log2FoldChange, pval = pvalue, qval = padj)
 }
 
-# ── Run Comparisons ───────────────────────────────────────────────────────────
-# Main model: Group effect across all time points, adjusting for age
-li_main_caz   <- run_linda(mb_linda, metadata_subset, "~ Group + Age_weeks", "GroupHA114")
-
-# Time-stratified models: HA114 vs Control at each specific week
+# ── Run Comparisons: HA114 vs Control at each week ───────────────────────────
 li_wk5_caz    <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 5,  ], "~ Group", "GroupHA114")
 li_wk14_caz   <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 14, ], "~ Group", "GroupHA114")
 li_wk21_caz   <- run_linda(mb_linda, metadata_subset[metadata_subset$Age_weeks == 21, ], "~ Group", "GroupHA114")
 
 # ── Save Combined Results ─────────────────────────────────────────────────────
-dir.create("r_out/cazymes/linda", recursive = TRUE, showWarnings = FALSE)
-
-list(main = li_main_caz, wk5 = li_wk5_caz, wk14 = li_wk14_caz, wk21 = li_wk21_caz) |>
+list(wk5 = li_wk5_caz, wk14 = li_wk14_caz, wk21 = li_wk21_caz) |>
   imap(function(df, nm) rename_with(df, \(x) paste0(x, "_", nm), -feature)) |>
-  purrr::reduce(left_join, by = "feature") |>
+  purrr::reduce(full_join, by = "feature") |>
   write.csv("r_out/cazymes/linda/linda_results.csv", row.names = FALSE)
 
 # ── Plot Generation Setup ─────────────────────────────────────────────────────
 
-pdf_li_main_caz  <- make_wx_plotdf(li_main_caz,  "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk5_caz   <- make_wx_plotdf(li_wk5_caz,   "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk14_caz  <- make_wx_plotdf(li_wk14_caz,  "Higher in HA-114-treated", "Higher in Water-treated")
 pdf_li_wk21_caz  <- make_wx_plotdf(li_wk21_caz,  "Higher in HA-114-treated", "Higher in Water-treated")
 
-# Volcano plots
-(p_li_main_caz  <- wx_volcano_caz(pdf_li_main_caz,  "CAZymes: HA-114 vs Water", "log2FC (HA-114 / Water)", grp_colors))
-(p_li_wk5_caz   <- wx_volcano_caz(pdf_li_wk5_caz,   "CAZymes: HA-114 vs Water (Week 5)",   "log2FC (HA-114 / Water)", grp_colors))
-(p_li_wk14_caz  <- wx_volcano_caz(pdf_li_wk14_caz,  "CAZymes: HA-114 vs Water (Week 14)",  "log2FC (HA-114 / Water)", grp_colors))
-(p_li_wk21_caz  <- wx_volcano_caz(pdf_li_wk21_caz,  "CAZymes: HA-114 vs Water (Week 21)",  "log2FC (HA-114 / Water)", grp_colors))
-
-ggsave(p_li_main_caz,  filename = "r_out/cazymes/linda/linda_main_volcano.pdf",  width = 5, height = 6)
-ggsave(p_li_wk5_caz,   filename = "r_out/cazymes/linda//linda_wk5_volcano.pdf",   width = 5, height = 6)
-ggsave(p_li_wk14_caz,  filename = "r_out/cazymes/linda//linda_wk14_volcano_2.pdf",  width = 5, height = 6)
-ggsave(p_li_wk21_caz,  filename = "r_out/cazymes/linda//linda_wk21_volcano.pdf",  width = 5, height = 6)
+# Volcano plots, with the same x-axis range in all three weeks
+x_lim_caz <- range(c(pdf_li_wk5_caz$diff, pdf_li_wk14_caz$diff, pdf_li_wk21_caz$diff), na.rm = TRUE)
+(p_li_wk5_caz   <- wx_volcano_caz(pdf_li_wk5_caz,   "CAZymes: HA-114 vs Water (Week 5)",   "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
+(p_li_wk14_caz  <- wx_volcano_caz(pdf_li_wk14_caz,  "CAZymes: HA-114 vs Water (Week 14)",  "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
+(p_li_wk21_caz  <- wx_volcano_caz(pdf_li_wk21_caz,  "CAZymes: HA-114 vs Water (Week 21)",  "log2FC (HA-114 / Water)", grp_colors, x_lim_caz))
 
 # Combine 5, 14 and 21
-p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz,p_li_wk14_caz, p_li_wk21_caz, nrow = 3, common.legend = TRUE, legend = "bottom")
+p_li_wk5_14_21_caz <- ggarrange(p_li_wk5_caz, p_li_wk14_caz, p_li_wk21_caz, nrow = 3, align = "v", common.legend = TRUE, legend = "bottom")
 print(p_li_wk5_14_21_caz)
-ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda//linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png")
-
-# Barplots – q < 0.05 only (skipped when no hits)
-(bar_q_li_wk14_caz  <- wx_barplot_caz(pdf_li_wk14_caz ,     "CAZymes: Water vs HA-114 (Week 14)", "log2FC (HA-114 / Water)",  grp_colors))
-(bar_q_li_wk21_caz   <- wx_barplot_caz(pdf_li_wk21_caz ,  "CAZymes: Water vs HA-114 (Week 21)", "log2FC (HA-114 / Water",  grp_colors))
-
-if (bar_q_li_wk14_caz$n  > 0) ggsave(bar_q_li_wk14_caz$plot,  filename = "r_out/cazymes/linda/linda_wk14_barplot_q05.pdf", width = 6, height = 0.25 * bar_q_li_wk14_caz$n + 2)
-if (bar_q_li_wk21_caz$n  > 0) ggsave(bar_q_li_wk21_caz$plot,  filename = "r_out/cazymes/linda/linda_wk21_barplot_q05.pdf", width = 6, height = 0.25 * bar_q_li_wk21_caz$n + 2)
+ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda/linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
-# 2. Lineplots for GH78 and GH106
+# 2. Lineplots for GH78 and GH106 (Supplementary Fig. 19)
 #----------------------------------------------------------------------------
 
 # CLR (centred log-ratio) transformation: log(x / geometric_mean(x)) per sample
@@ -290,27 +252,22 @@ clr_transform <- function(mat, pseudocount = 0.5) {
   sweep(log_mat, 1, rowMeans(log_mat), "-")
 }
 ## Load and prepare data
-cayman <- rio::import("families_cpm_table.tsv")
+cayman <- rio::import("data/families_cpm_table.tsv")
 meta <- readRDS("r_out/meta_microbiome.RDS")
-stat <- rio::import("sample_statistics.tsv")
+stat <- rio::import("data/sample_statistics.tsv")
 
-head(cayman)[1:5,1:5]
 rownames(cayman) <- cayman$family
 cayman$family <- NULL
 cayman[is.na(cayman)] <- 0
-cayman <- log10(cayman + 1)
+# No log transformation here: the CLR below is already a log-ratio transformation of the cpm
 cayman <- as.data.frame(t(as.matrix(cayman)))
-names(cayman)
-dim(cayman)
-head(cayman)[1:5,1:5]
 cayman$sampleID <- rownames(cayman)
-fam <- ncol(cayman)
 
 # Filter out low-count samples (< 1M reads)
 lowcountids <- meta$ID[meta$LowCount == TRUE]
 message("Removing ", length(lowcountids), " low-count samples: ", paste(lowcountids, collapse = ", "))
 
-# Join with metadata, filter low counts and restrict to weeks 6-18
+# Join with metadata, filter low counts and exclude week 28 (HA-114 only)
 gene_families <- setdiff(names(cayman), "sampleID")
 df_tot <- cayman |>
   left_join(meta, by = c("sampleID" = "ID")) |>
@@ -319,33 +276,19 @@ df_tot <- cayman |>
   filter(!sampleID %in% lowcountids) |>
   filter(!Age_weeks == 28)
 
-clr_mat <- clr_transform(as.matrix(df_tot[, gene_families]))
-rownames(clr_mat) <- df_tot$sampleID
-
 message(nrow(df_tot), " samples after filtering")
 
 # Set reference levels
 df_tot$Group <- relevel(factor(df_tot$Group), ref = "Control")
 
-# Check sample counts per group
-print(table(interaction(df_tot$Group), df_tot$Age_weeks))
-
 # Define timepoints
 timepoints <- sort(unique(df_tot$Age_weeks))
-
-# Timepoints used for the longitudinal model
-tp_sufficient_tdp <- timepoints
-
-# Filter CAZyme families present in at least 30% of samples
-prevalence <- colMeans(df_tot[, gene_families] > 0)
-gene_families2 <- gene_families[prevalence >= 0.30]
-message(length(gene_families2), " CAZyme families retained after filtering")
 
 # Precompute CLR-transformed matrix once (samples x gene_families)
 clr_mat <- clr_transform(df_tot[, gene_families])
 rownames(clr_mat) <- df_tot$sampleID
 
-## --- Line plots over time for GH78 and GH106: LMM with Age as factor + emmeans ---
+## --- Line plots over time for GH78 and GH106: LMM with Age as factor ---
 # Age as a factor: no linearity assumption. Age_fac is coded with the earliest timepoint
 df_tot$Age_fac <- factor(df_tot$Age_weeks)
 
@@ -385,9 +328,7 @@ line_plist_group <- list()
 lmm_anova_results    <- list()
 lmm_contrast_results <- list()
 gene_families2 <- intersect(c("GH78", "GH106"), gene_families)
-if (length(gene_families2) == 0) {
-  stop("Neither GH78 nor GH106 passed the CAZyme prevalence filter.")
-}
+stopifnot(length(gene_families2) == 2)
 
 for (i in seq_along(gene_families2)) {
   gf <- gene_families2[i]
@@ -409,7 +350,7 @@ for (i in seq_along(gene_families2)) {
     anova_group <- anova(lmm_group)
     contr_group <- pairwise_contrast_vs_baseline(df_lmm, "cazy_val", "Group",
                                                  baseline_age = min(timepoints),
-                                                 ages = setdiff(tp_sufficient_tdp, min(timepoints)))
+                                                 ages = setdiff(timepoints, min(timepoints)))
     y_fixed_group <- max(means_group$mean + means_group$se, na.rm = TRUE) + 0.15
     contr_group$y_pos <- y_fixed_group
     lmm_anova_results[[paste0(gf, "_group")]] <- data.frame(
@@ -443,6 +384,9 @@ for (i in seq_along(gene_families2)) {
   line_plist_group[[length(line_plist_group) + 1]] <- pl_group
 }
 
+# LMM results (group x age contrasts vs week 5, BH-adjusted)
+write.csv(bind_rows(lmm_contrast_results), "r_out/cazymes/GH78_GH106_lmm_contrasts.csv", row.names = FALSE)
+
 total_plots <- length(line_plist_group)
 required_rows <- ceiling(total_plots / 2) # assumes ncol = 2
 
@@ -457,8 +401,8 @@ line_plots_group <- annotate_figure(line_plots_group,
                                     top = text_grob("HA-114 vs Water", face = "bold", size = 14))
 print(line_plots_group)
 
-ggsave(file.path("r_out/cazymes/GH78_GH106_lineplots_genotype.png"), line_plots_group, width = 12, height = 6,
-       device = "png", dpi = 300)
+ggsave("r_out/cazymes/GH78_GH106_lineplots.png", line_plots_group, width = 12, height = 6,
+       device = "png", bg = "white", dpi = 300)
 
 
 #----------------------------------------------------------------------------

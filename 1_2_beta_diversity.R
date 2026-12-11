@@ -1,15 +1,8 @@
-# Beta diversity plots ALS project
-# Barbara Verhaar, b.j.verhaar@amsterdamumc.nl
+# Beta diversity (Bray-Curtis PCoA) HA-114 vs water - Supplementary Fig. 16
 
 ## Libraries
-library(phyloseq)
 library(vegan)
 library(tidyverse)
-library(ggplot2)
-library(ggpubr)
-library(ggsci)
-library(doParallel)
-registerDoParallel(8)
 
 set.seed(1234)
 
@@ -46,44 +39,15 @@ theme_Publication <- function(base_size=14, base_family="sans") {
     ))
 }
 
-pairwise_adonis2 <- function(distance_matrix, grouping, permutations = 999) {
-  group_factor <- as.factor(grouping)
-  group_levels <- levels(group_factor)
-  comparisons <- combn(group_levels, 2, simplify = FALSE)
-  
-  bind_rows(lapply(comparisons, function(comp) {
-    keep <- group_factor %in% comp
-    dsub <- as.dist(as.matrix(distance_matrix)[keep, keep])
-    dfsub <- data.frame(group = droplevels(group_factor[keep]))
-    
-    set.seed(12345)
-    ad <- adonis2(dsub ~ group, data = dfsub, permutations = permutations)
-    
-    tibble(
-      Comparison = paste(comp, collapse = "_"),
-      Df = as.numeric(ad$Df[1]),
-      SumOfSqs = as.numeric(ad$SumOfSqs[1]),
-      R2 = as.numeric(ad$R2[1]),
-      F = as.numeric(ad$F[1]),
-      pvalue = as.numeric(ad$`Pr(>F)`[1])
-    )
-  }))
-}
-
 ## Load data
 mb <- readRDS("r_out/microbiome_run.RDS")
 df <- readRDS("r_out/meta_microbiome.RDS") %>%
   {
     if ("sample" %in% names(.)) rename(., ID = sample) else .
   }
-head(mb)[1:5,1:5]
-rowSums(mb)
-
 bray <- vegan::vegdist(mb, method = 'bray')
 pcoord <- ape::pcoa(bray, correction = "cailliez")
-str(pcoord$values)
 expl_variance_bray <- pcoord$values$Rel_corr_eig * 100
-head(expl_variance_bray)
 dbray <- pcoord$vectors[, c('Axis.1', 'Axis.2')]
 dbray <- as.data.frame(dbray)
 dbray$ID <- rownames(dbray)
@@ -93,7 +57,7 @@ braypertimepoint_mice <- function(timepoint, df = dbray, tab = mb) {
   set.seed(12345)
   dfsel <- df %>% filter(Age_weeks == timepoint)
   bray <- vegan::vegdist(tab[rownames(tab) %in% dfsel$ID,], method = 'bray')
-  return(adonis2(bray ~ Group, data = dfsel, , by = "term"))
+  return(adonis2(bray ~ Group, data = dfsel, by = "term"))
 }
 
 extract_bray_stats <- function(timepoint) {
@@ -114,7 +78,7 @@ print(res)
 
 fac_lab <- as_labeller(c("5" = "Week 5", "14" = "Week 14", "21" = "Week 21"))
 
-# Week 14 and 21 only
+# PCoA on all samples, plotted per study week (5, 14, 21)
 plot_bray <- dbray %>%
   filter(Age_weeks %in% c(5, 14, 21)) %>%
   ggplot(aes(Axis.1, Axis.2)) +

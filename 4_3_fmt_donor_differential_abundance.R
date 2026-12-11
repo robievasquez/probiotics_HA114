@@ -1,9 +1,7 @@
-## Differential abundance ##
+## FMT donors (16S): differential abundance of ASVs (LinDA) - Figure 3E-F ##
 
 # Load Packages
 library(tidyverse)
-library(ggpubr)
-library(ggsci)
 library(ggrepel)
 library(MicrobiomeStat)
 
@@ -52,10 +50,11 @@ grp_colors_sex <- c(
 )
 
 # Plot helpers
-make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
+make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 8) {
   wx_res |>
     mutate(
       taxon_label = taxonomy$taxon_label[match(as.character(feature), taxonomy$feature)],
+      Genus = taxonomy$Genus[match(as.character(feature), taxonomy$feature)],
       qval = as.numeric(as.character(qval)),
       pval = as.numeric(as.character(pval)),
       direction = ifelse(diff > 0, pos_label, neg_label),
@@ -67,7 +66,17 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label) {
       ),
       sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
       feature   = fct_reorder(as.character(feature), diff)
-    )
+    ) |>
+    # Label a selection of the significant ASVs: only ASVs with a genus
+    # assignment, per genus only the most significant ASV in each direction,
+    # and at most n_labels genera per direction (lowest p-values)
+    group_by(Genus, direction) |>
+    mutate(show_label = !is.na(qval) & qval < 0.05 & !is.na(Genus) &
+             pval == min(pval[which(qval < 0.05)], Inf)) |>
+    group_by(direction) |>
+    mutate(show_label = show_label &
+             rank(ifelse(show_label, pval, Inf), ties.method = "first") <= n_labels) |>
+    ungroup()
 }
 
 wx_volcano <- function(plot_df, title, xlab, col_vals) {
@@ -76,11 +85,17 @@ wx_volcano <- function(plot_df, title, xlab, col_vals) {
     geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
     geom_point(alpha = 0.7, size = 3) +
     geom_text_repel(
-      data = subset(plot_df, qval < 0.05),
+      data = subset(plot_df, show_label),
       aes(label = taxon_label),
+      parse = TRUE,
       color = "black",
-      size = 3, 
-      max.overlaps = 20
+      size = 3.2,
+      min.segment.length = 0,
+      box.padding = 0.5,
+      force = 3,
+      max.iter = 50000,
+      max.overlaps = Inf,
+      seed = 1234
     ) +
     scale_color_manual(values = col_vals, name = NULL) +
     labs(x = xlab, y = expression(-log[10]("p")), title = title) + 
@@ -89,21 +104,10 @@ wx_volcano <- function(plot_df, title, xlab, col_vals) {
 }
 
 
-wx_barplot <- function(plot_df, title, xlab, col_vals, q_only = TRUE) {
-  plot_df_sig <- if (q_only) filter(plot_df, sig == "q < 0.05") else filter(plot_df, sig != "ns")
-  if (nrow(plot_df_sig) == 0) return(list(plot = NULL, n = 0))
-  p <- ggplot(plot_df_sig, aes(x = diff, y = feature, fill = color_grp)) +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
-    geom_col() +
-    scale_fill_manual(values = col_vals, name = NULL) +
-    labs(x = xlab, y = NULL, title = title) +
-    theme_Publication()
-  list(plot = p, n = nrow(plot_df_sig))
-}
-
 # ── Load and Preprocess Data ──────────────────────────────────────────────────
-# Load ASV counts and metadata from the Ampliseq phyloseq object
-ps <- readRDS("../data/phyloseq/dada2_phyloseq.rds")
+# Load ASV counts and metadata from the ampliseq phyloseq object
+# (taxonomy assigned with the SILVA reference database)
+ps <- readRDS("data/dada2_phyloseq_silva.rds")
 mb_linda <- as(phyloseq::otu_table(ps), "matrix")
 if (!phyloseq::taxa_are_rows(ps)) mb_linda <- t(mb_linda)
 
@@ -115,29 +119,33 @@ meta$Genotype[meta$Genotype == "TDP44"] <- "TDP43"
 meta$Genotype <- relevel(factor(meta$Genotype), ref = "WT")
 meta$Sex <- relevel(factor(meta$Sex), ref = "Male")
 
-ranks <- c("Domain", "Kingdom", "Phylum", "Class",
-           "Order", "Family", "Genus")
+ranks <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
 
 taxonomy <- as.data.frame(as(phyloseq::tax_table(ps), "matrix")) |>
   rownames_to_column("feature") |>
-  dplyr::select(feature, all_of(ranks))
-
-taxonomy$taxon <- "Unclassified"
-taxonomy$taxon_rank <- NA_character_
-for (rank in ranks) {
-  assigned <- !is.na(taxonomy[[rank]]) & nzchar(trimws(taxonomy[[rank]]))
-  taxonomy$taxon[assigned] <- taxonomy[[rank]][assigned]
-  taxonomy$taxon_rank[assigned] <- rank
-}
+  dplyr::select(feature, all_of(ranks), sequence) |>
+  mutate(across(all_of(ranks), function(x) ifelse(is.na(x) | !nzchar(trimws(x)), NA_character_, trimws(x))))
 stopifnot(!anyDuplicated(taxonomy$feature),
           all(rownames(mb_linda) %in% taxonomy$feature))
 
-# Number ASVs by sorted original ID, consistently across comparisons.
-taxonomy$asv <- paste0("ASV", match(taxonomy$feature, sort(taxonomy$feature, method = "radix")))
-# Show Genus/Family name when assigned; otherwise show only the ASV number
-taxonomy$taxon_label <- ifelse(taxonomy$taxon_rank %in% c("Genus", "Family"),
-                               taxonomy$taxon,
-                               taxonomy$asv)
+# Plot labels (plotmath, used with parse = TRUE), only for ASVs with a genus,
+# always followed by "spp.":
+# - Latin genus names in italics (e.g. Oscillibacter spp.)
+# - SILVA placeholder genera (e.g. UCG-005, A2) prefixed with their family
+#   (e.g. Lachnospiraceae A2 spp.)
+# - other SILVA group names as they are (e.g. [Eubacterium] xylanophilum group spp.)
+genus_label <- function(genus, family) {
+  latin <- grepl("^[A-Z][a-z]+$", genus)
+  placeholder <- !latin & !grepl("^(\\[|Candidatus |Escherichia|[A-Z][a-z]+aceae )", genus) &
+    !is.na(family) & !grepl("^Family ", genus)
+  case_when(
+    is.na(genus) ~ NA_character_,
+    latin        ~ paste0('italic("', genus, '")~"spp."'),
+    placeholder  ~ paste0('"', family, " ", genus, ' spp."'),
+    TRUE         ~ paste0('"', genus, ' spp."')
+  )
+}
+taxonomy$taxon_label <- genus_label(taxonomy$Genus, taxonomy$Family)
 
 # ── LinDA Helper Function ─────────────────────────────────────────────────────
 run_linda <- function(counts, col_data, formula, term) {
@@ -162,41 +170,28 @@ run_linda <- function(counts, col_data, formula, term) {
 # ── Run Comparisons ───────────────────────────────────────────────────────────
 
 li_main    <- run_linda(mb_linda, meta,                              "~ Genotype", "GenotypeTDP43")
-li_wt_sex  <- run_linda(mb_linda, meta[meta$Genotype == "WT", ],     "~ Sex",      "SexFemale")
 li_tdp_sex <- run_linda(mb_linda, meta[meta$Genotype == "TDP43", ],  "~ Sex",      "SexFemale")
 
 # ── Save Combined Results ─────────────────────────────────────────────────────
-dir.create("../r_out/linda", recursive = TRUE, showWarnings = FALSE)
+dir.create("r_out/fmt_donor/linda", recursive = TRUE, showWarnings = FALSE)
 
-list(genotype = li_main, wt_sex = li_wt_sex, tdp_sex = li_tdp_sex) |>
+list(genotype = li_main, tdp_sex = li_tdp_sex) |>
   imap(function(df, nm) rename_with(df, function(x) paste0(x, "_", nm), -feature)) |>
   purrr::reduce(full_join, by = "feature") |>
-  left_join(taxonomy, by = "feature") |>
-  write.csv("../r_out/linda/linda_results.csv", row.names = FALSE)
+  left_join(dplyr::select(taxonomy, -taxon_label), by = "feature") |>
+  write.csv("r_out/fmt_donor/linda/linda_results.csv", row.names = FALSE)
 
 # ── Plot Generation Setup ─────────────────────────────────────────────────────
 
 pdf_li_main  <- make_wx_plotdf(li_main,   "Higher in TDP43", "Higher in WT")
-pdf_li_wt_sex   <- make_wx_plotdf(li_wt_sex,   "Higher in Female", "Higher in Male")
 pdf_li_tdp_sex  <- make_wx_plotdf(li_tdp_sex,  "Higher in Female", "Higher in Male")
 
 # Volcano plots
 (p_li_main  <- wx_volcano(pdf_li_main,   "Genotype difference: TDP43 vs WT", "log2FC (TDP43 / WT)", grp_colors_geno))
-(p_li_wt_sex   <- wx_volcano(pdf_li_wt_sex,   "Sex difference in WT", "log2FC (Female / Male)", grp_colors_sex))
 (p_li_tdp_sex  <- wx_volcano(pdf_li_tdp_sex,  "Sex difference in TDP43", "log2FC (Female / Male)", grp_colors_sex))
 
-ggsave(p_li_main,   filename = "../r_out/linda/linda_genotype_volcano_new_col.png",  width = 8, height = 7, dpi = 300, device = "png")
-ggsave(p_li_wt_sex,   filename = "../r_out/linda/linda_wt_sex_volcano_new_col.png",   width = 8, height = 7, dpi = 300, device = "png")
-ggsave(p_li_tdp_sex,  filename = "../r_out/linda/linda_tdp_sex_volcano_new_col.png",  width = 8, height = 7, dpi = 300, device = "png")
-
-# Barplots – q < 0.05 only (skipped when no hits)
-(bar_q_li_main  <- wx_barplot(pdf_li_main,    "TDP43 vs WT (q < 0.05)", "log2FC (TDP43 / WT)",  grp_colors_geno))
-(bar_q_li_wt_sex   <- wx_barplot(pdf_li_wt_sex,    "Female vs Male (WT) (q < 0.05)", "log2FC (Female / Male)",  grp_colors_sex))
-(bar_q_li_tdp_sex  <- wx_barplot(pdf_li_tdp_sex,   "Female vs Male (TDP43) (q < 0.05)", "log2FC (Female / Male)",  grp_colors_sex))
-
-if (bar_q_li_main$n  > 0) ggsave(bar_q_li_main$plot,  filename = "../r_out/linda/linda_genotype_barplot_q05.pdf", width = 10, height = 0.25 * bar_q_li_main$n + 2)
-if (bar_q_li_wt_sex$n   > 0) ggsave(bar_q_li_wt_sex$plot,   filename = "../r_out/linda/linda_wt_sex_barplot_q05.pdf",  width = 10, height = 0.25 * bar_q_li_wt_sex$n  + 2)
-if (bar_q_li_tdp_sex$n  > 0) ggsave(bar_q_li_tdp_sex$plot,  filename = "../r_out/linda/linda_tdp_sex_barplot_q05.pdf", width = 10, height = 0.25 * bar_q_li_tdp_sex$n + 2)
+ggsave(p_li_main,    filename = "r_out/fmt_donor/linda/linda_genotype_volcano.png", width = 9, height = 7, dpi = 300, device = "png", bg = "white")
+ggsave(p_li_tdp_sex, filename = "r_out/fmt_donor/linda/linda_tdp_sex_volcano.png",  width = 9, height = 7, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
 # END
