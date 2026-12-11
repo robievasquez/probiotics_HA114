@@ -7,7 +7,7 @@ library(MicrobiomeStat)
 library(rio)
 library(ggpubr)
 
-theme_Publication <- function(base_size=14, base_family="sans") {
+theme_Publication <- function(base_size=12, base_family="sans") {
   library(grid)
   library(ggthemes)
   library(stringr)
