@@ -106,77 +106,95 @@ meta_ser <- df_ser %>%
   rename(ID = SampleID) %>%
   mutate(Group = fct_rev(Group))
 
-# PCA plot metabolites #
-met_ser_subset <- met_ser %>% 
+set.seed(112)
+pca_initial <- prcomp(as.matrix(met_ser), center = TRUE, scale = TRUE) # Initial PCA on ALL samples to detect statistical outliers
+init_scores <- as.data.frame(pca_initial$x[, 1:2])
+
+n <- nrow(init_scores)
+k <- 2
+conf_level <- 0.95
+
+T2_scores <- (init_scores$PC1 / sd(init_scores$PC1))^2 + 
+  (init_scores$PC2 / sd(init_scores$PC2))^2
+T2_crit <- (k * (n - 1) / (n - k)) * qf(conf_level, df1 = k, df2 = n - k)
+
+outliers_detected <- rownames(init_scores)[T2_scores > T2_crit]
+message("Outliers detected (95% Hotelling's T2): ", 
+        ifelse(length(outliers_detected) == 0, "None", paste(outliers_detected, collapse = ", ")))
+
+met_ser_subset <- met_ser %>% # Subset data by removing detected outliers
   as.data.frame() %>%
   rownames_to_column(var = "ID") %>% 
-  filter(!ID == "S5") %>% # EXCLUDING S5, outlier
+  filter(!ID %in% outliers_detected) %>% 
   column_to_rownames(var = "ID")
+
 dim(met_ser_subset)
 met_ser_subset <- as.matrix(met_ser_subset)
+
 set.seed(112)
 pca_ser <- prcomp(met_ser_subset, center = TRUE, scale = TRUE)
-write.csv(pca_ser$rotation[, 1:5], "r_out_metabolites_serum/pca_loadings_noS5.csv") # Supplementary Table 7
-df_ser <- as.data.frame(pca_ser$x[, 1:5])
+write.csv(pca_ser$rotation[, 1:5], "r_out_metabolites_serum/pca_loadings.csv") # Supplementary Table 7
+
+pca_scores_ser <- as.data.frame(pca_ser$x[, 1:5])
 summary(pca_ser)
 pc1_ev_ser <- round(summary(pca_ser)$importance[2,1] * 100, 2)
 pc2_ev_ser <- round(summary(pca_ser)$importance[2,2] * 100, 2)
-head(df_ser)
-df_ser$ID <- rownames(df_ser)
-df_ser$Group <- meta_ser$Group[match(df_ser$ID, meta_ser$ID)]
-df_ser$ID <- meta_ser$ID[match(df_ser$ID, meta_ser$ID)]
-df_ser <- df_ser %>% arrange(Group)
 
-# PERMANOVA (adonis) tests #
+pca_scores_ser$ID <- rownames(pca_scores_ser)
+pca_scores_ser$Group <- meta_ser$Group[match(pca_scores_ser$ID, meta_ser$ID)]
+pca_scores_ser <- pca_scores_ser %>% arrange(Group)
+
+# PERMANOVA (adonis2) tests
 scaled_met_ser <- scale(met_ser_subset, center = TRUE, scale = TRUE)
 dist_matrix_ser <- vegdist(scaled_met_ser, method = "euclidean")
 metadata_ser <- meta_ser[match(rownames(met_ser_subset), meta_ser$ID), ]
 
-# Test for Group
 set.seed(112)
 adonis_group_ser <- adonis2(dist_matrix_ser ~ Group, 
-                                data = metadata_ser, 
-                                permutations = 999, 
-                                by = "term")
+                            data = metadata_ser, 
+                            permutations = 999, 
+                            by = "term")
 print(adonis_group_ser)
 
-### Plot the PCA with adnois test
-(pca_ser <- ggplot(df_ser, aes(x=PC1, y=PC2, color=Group)) +
-    stat_ellipse(geom = "polygon", aes(fill = Group, color = Group),
-                 alpha = 0.3) +
-    geom_point(size = 5) +
-    ggtitle('PCA serum metabolites') +
-    scale_color_manual(values = c("Water-treated" = "#E5C494",
-                                  "HA-114-treated" = "#E78AC3")) +
-    scale_fill_manual(values = c("Water-treated" = "#E5C494",
-                                 "HA-114-treated" = "#E78AC3"), guide = "none") +
-    labs(x=str_c('PC1 ', pc1_ev_ser, '%'), y=str_c('PC2 ', pc2_ev_ser, '%')) +
-    theme_Publication() +
-    theme(legend.title = element_blank(),
-          axis.text = element_text(size = 12),
-          legend.text = element_text(size = 14),
-          legend.position = "bottom") +
-    geom_text(data = as.data.frame(adonis_group_ser)["Group", ],
-              aes(x = -Inf, y = Inf,
-                  label = paste0("R\u00b2 = ", round(R2, 3),
-                                 ", p = ", round(`Pr(>F)`, 3))),
-              hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE))
+# Plot the PCA with adonis2 results
+pca_plot_ser <- ggplot(pca_scores_ser, aes(x = PC1, y = PC2, color = Group)) +
+  stat_ellipse(geom = "polygon", aes(fill = Group, color = Group),
+               alpha = 0.3) +
+  geom_point(size = 5) +
+  ggtitle('PCA serum metabolites') +
+  scale_color_manual(values = c("Water-treated" = "#E5C494",
+                                "HA-114-treated" = "#E78AC3")) +
+  scale_fill_manual(values = c("Water-treated" = "#E5C494",
+                               "HA-114-treated" = "#E78AC3"), guide = "none") +
+  labs(x = str_c('PC1 ', pc1_ev_ser, '%'), y = str_c('PC2 ', pc2_ev_ser, '%')) +
+  theme_Publication() +
+  theme(legend.title = element_blank(),
+        axis.text = element_text(size = 12),
+        legend.text = element_text(size = 14),
+        legend.position = "bottom") +
+  geom_text(data = as.data.frame(adonis_group_ser)["Group", ],
+            aes(x = -Inf, y = Inf,
+                label = paste0("R\u00b2 = ", round(R2, 3),
+                               ", p = ", round(`Pr(>F)`, 3))),
+            hjust = -0.1, vjust = 1.1, size = 5, inherit.aes = FALSE)
 
-ggsave("r_out_metabolites_serum/pca_serum_noS5.png", pca_ser, width = 6, height = 6, device = "png", bg = "white", dpi = 300, units = "in")
+print(pca_plot_ser)
 
+ggsave("r_out_metabolites_serum/pca_serum_no_outlier.png", pca_plot_ser, 
+       width = 6, height = 6, device = "png", bg = "white", dpi = 300, units = "in")
 
 #----------------------------------------------------------------------------
 # 3. Wilcoxon tests and heatmap (Figure 6D, Supplementary Table 7)
 #----------------------------------------------------------------------------
-# S5 is excluded as an outlier (outside the 95% ellipse in the PCA)
+# S5 and S14 is excluded as an outlier (outside the 95% Hotelling's T2 )
 met_ser_sub <- met_ser %>%
   as.data.frame() %>%
   rownames_to_column(var = "SampleID") %>%
-  filter(!SampleID == "S5") %>%
+  filter(!SampleID %in% c("S5", "S14")) %>%
   column_to_rownames(var = "SampleID")
 meta_ser_sub <- readRDS("r_out_metabolites_serum/metadata.RDS") %>%
   rename(ID = SampleID) %>%
-  dplyr::filter(!ID == "S5")
+  dplyr::filter(!ID %in% c("S5", "S14"))
 
 # Compute Wilcoxon on all metabolites (Water vs HA114)
 met_with_meta_ser_sub <- met_ser_sub %>%
@@ -197,7 +215,7 @@ wilcox_results_ser_sub <- map_dfr(colnames(met_ser_sub), function(m) {
       TRUE ~ ""
     )
   )
-write.csv(wilcox_results_ser_sub, "r_out_metabolites_serum/wilcoxon_metabolites_noS5.csv", row.names = FALSE)
+write.csv(wilcox_results_ser_sub, "r_out_metabolites_serum/wilcoxon_metabolites_no_outlier.csv", row.names = FALSE)
 
 # Filter: metabolites with significant p-vals (nominal p < 0.05)
 sig_metabolites_ser_sub <- wilcox_results_ser_sub %>%
@@ -266,7 +284,10 @@ col_ha_qvals <- columnAnnotation(
                        column_names_rot = 45, 
                        show_row_names = FALSE,                # FLIPPED from show_column_names
                        
-                       row_gap = unit(2, "mm")                # FLIPPED from column_gap
+                       row_gap = unit(2, "mm"),               # FLIPPED from column_gap
+                       column_names_max_height = max_text_width(
+                         colnames(met_matrix_transposed), 
+                         gp = gpar(fontsize = 12))
 ))
                        
 lgd_pvalue_sub = Legend(title = "q-value", col_fun = pvalue_col_fun, at = c(0, 1, 2, 3), 
@@ -278,10 +299,15 @@ pl1_ser_anno_sub <- draw(pl1_ser_sub, annotation_legend_list = list(lgd_pvalue_s
 
 # Extra left padding avoids clipping the longest row (metabolite) label
 # merge_legend stacks the heatmap and annotation legends into a single column
-pl1_ser_anno_sub <- draw(pl1_ser_anno_sub, padding = unit(c(17, 2, 2, 2), "mm"), merge_legend = TRUE)
+png("r_out_metabolites_serum/heatmap_no_outlier.png", width = 12, height = 8, units = "in", res = 300)
 
-png("r_out_metabolites_serum/heatmap_noS5_new_col.png", width = 10, height = 6, units = "in", res = 300)
-pl1_ser_anno_sub
+draw(
+  pl1_ser_sub,
+  annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
+  merge_legend = TRUE,
+  padding = unit(c(10, 35, 5, 5), "mm")
+)
+
 dev.off()
 
 #----------------------------------------------------------------------------
@@ -325,7 +351,7 @@ qval_labels_ser_sub <- wilcox_results_ser_sub %>%
           legend.title = element_blank(),
           legend.position = "bottom"))
 
-ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_noS5.png", box_sig_ser_sub, width = 12, height = 6, device = "png", bg = "white", dpi = 300)
+ggsave("r_out_metabolites_serum/boxplots_sig_metabolites_no_outlier.png", box_sig_ser_sub, width = 12, height = 6, device = "png", bg = "white", dpi = 300)
 
 #----------------------------------------------------------------------------
 # END
