@@ -183,15 +183,16 @@ heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(5, 30, 10, 5), "mm"), # bottom, left, top, right padding
+  background = "transparent" 
 )
 )
 ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28.png", plot = as_ggplot(heatmap_grob),
        device = "png", dpi = 300,
        width = ncol(corr_matrix) * 7 / 25.4 + 8, height = nrow(corr_matrix) * 7 / 25.4 + 5,
-       limitsize = FALSE, bg = "white")
+       limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
-# Subset of the fecal heatmap: 15 left- and rightmost microbes (Figure 6E)
+# Subset of the fecal heatmap: 10 left- and rightmost microbes (Figure 6E)
 #----------------------------------------------------------------------------
 
 pdf(NULL)
@@ -202,8 +203,8 @@ dev.off()
 
 # Get 15 right most and leftmost
 n_cols <- length(col_ord)
-if (n_cols > 40) {
-  keep_cols <- c(col_ord[1:15], col_ord[(n_cols - 14):n_cols])
+if (n_cols > 30) {
+  keep_cols <- c(col_ord[1:10], col_ord[(n_cols - 9):n_cols])
 } else {
   keep_cols <- col_ord
 }
@@ -247,12 +248,13 @@ heatmap_grob <- grid.grabExpr(draw(
   heatmap_bugs_metabol_feces_subset, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(0, 25, 0, 5), "mm"), # bottom, left, top, right padding
+  background = "transparent" 
 )
 )
 ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28_subset.png", plot = as_ggplot(heatmap_grob),
        device = "png", dpi = 300,
        width = ncol(corr_sub) * 7 / 25.4 + 8, height = nrow(corr_sub) * 7 / 25.4 + 5,
-       limitsize = FALSE, bg = "white")
+       limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
 # 2. Correlation between microbiome and serum metabolites (Figure 6F)
@@ -354,11 +356,12 @@ heatmap_grob_ser <- grid.grabExpr(draw(
   heatmap_bugs_metabol_ser, 
   annotation_legend_list = list(lgd_sig_metab),
   padding = unit(c(2, 15, 5, 2), "mm"), # bottom, left, top, right padding
+  background = "transparent"
 )
 )
 ggsave("r_out_metabolites_serum/correlation_microbes_metabolites_serum_w28.png", plot = as_ggplot(heatmap_grob_ser),
        device = "png", dpi = 300,
-       width = 10, height = nrow(corr_matrix_ser) * 0.15 + 5, limitsize = FALSE, bg = "white")
+       width = 10, height = nrow(corr_matrix_ser) * 0.15 + 5, limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
 # END
