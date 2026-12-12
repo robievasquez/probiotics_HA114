@@ -75,7 +75,7 @@ correlate_bugs_metabolites <- function(merged_df, bugs, metabolites) {
   left_join(r_df, p_df, by = c("Bug", "Metabolites"))
 }
 
-p_cutoff <- 0.001 # nominal p-value used to select bugs and metabolites for the heatmaps
+p_cutoff <- 0.002 # nominal p-value used to select bugs and metabolites for the heatmaps
 
 
 #----------------------------------------------------------------------------
@@ -192,7 +192,7 @@ ggsave("r_out_metabolites_feces/correlation_microbes_metabolites_feces_w28.png",
        limitsize = FALSE, bg = "transparent")
 
 #----------------------------------------------------------------------------
-# Subset of the fecal heatmap: 10 left- and rightmost microbes (Figure 6E)
+# Subset of the fecal heatmap: 15 left- and rightmost microbes (Figure 6E)
 #----------------------------------------------------------------------------
 
 pdf(NULL)
@@ -204,7 +204,7 @@ dev.off()
 # Get 15 right most and leftmost
 n_cols <- length(col_ord)
 if (n_cols > 30) {
-  keep_cols <- c(col_ord[1:10], col_ord[(n_cols - 9):n_cols])
+  keep_cols <- c(col_ord[1:15], col_ord[(n_cols - 14):n_cols])
 } else {
   keep_cols <- col_ord
 }
