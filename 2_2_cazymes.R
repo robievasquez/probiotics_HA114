@@ -138,6 +138,9 @@ grp_colors <- c(
 
 # Plot helpers
 make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 5) {
+  preferred <- c("AA10", "GH13_29", "GH59", "GH126",
+                 "PL12_1", "GH5_37", "GH30_9")
+
   wx_res |>
     mutate(
       qval = as.numeric(as.character(qval)),
@@ -152,11 +155,18 @@ make_wx_plotdf <- function(wx_res, pos_label, neg_label, n_labels = 5) {
       sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
       feature   = fct_reorder(as.character(feature), diff)
     ) |>
-    # Label only the n_labels significant families with the lowest p-value
-    # in each direction
     group_by(direction) |>
-    mutate(show_label = !is.na(qval) & qval < 0.05 &
-             rank(ifelse(!is.na(qval) & qval < 0.05, pval, Inf), ties.method = "first") <= n_labels) |>
+    mutate(
+      show_label = case_when(
+        diff > 0 &
+          sum(preferred %in% as.character(feature[!is.na(diff) & diff > 0])) > 1 ~
+          as.character(feature) %in% preferred,
+        TRUE ~
+          !is.na(qval) & qval < 0.05 &
+          rank(ifelse(!is.na(qval) & qval < 0.05, pval, Inf),
+               ties.method = "first") <= n_labels
+      )
+    ) |>
     ungroup()
 }
 

@@ -180,6 +180,43 @@ if (bar_q_li_wk21$n > 0) ggsave(bar_q_li_wk21$plot, filename = "r_out/linda/lind
 # 2. Within HA-114: weeks 14, 21 and 28 vs week 5 baseline (Supplementary Fig. 20)
 #----------------------------------------------------------------------------
 
+# Plot helper for this specific plot
+make_wx_plotdf_2 <- function(wx_res, pos_label, neg_label, n_labels = 5) {
+  preferred <- c("Lacticaseibacillus rhamnosus", "Akkermansia muciniphila", "Lactiplantibacillus plantarum", 
+                 "Phocaeicola dorei", "Phocaeicola vulgatus", "Parabacteroides goldsteinii", "Parabacteroides distasonis", 
+                 "Ligilactobacillus murinus", "Enterococcus faecium", "Bacteroides caecimuris", "Bacteroides faecium", 
+                 "Bacteroides thetaiotaomicron", "Bacteroides xylanisolvens", "Bacteroides caccae", "Bacteroides ovatus", 
+                 "Bacteroides finegoldii", "Bacteroides luhongzhouii", "Bacteroides faecis", "Bacteroides sp. DH3716P")
+  
+  wx_res |>
+    mutate(
+      qval = as.numeric(as.character(qval)),
+      pval = as.numeric(as.character(pval)),
+      direction = ifelse(diff > 0, pos_label, neg_label),
+      color_grp = ifelse(qval < 0.05, direction, "Not significant"),
+      sig       = case_when(
+        qval < 0.05 ~ "q < 0.05",
+        pval < 0.05 ~ "p < 0.05",
+        TRUE        ~ "ns"
+      ),
+      sig       = factor(sig, levels = c("q < 0.05", "p < 0.05", "ns")),
+      feature   = fct_reorder(as.character(feature), diff)
+    ) |>
+    group_by(direction) |>
+    mutate(
+      show_label = case_when(
+        diff > 0 &
+          sum(preferred %in% as.character(feature[!is.na(diff) & diff > 0])) > 1 ~
+          as.character(feature) %in% preferred,
+        TRUE ~
+          !is.na(qval) & qval < 0.05 &
+          rank(ifelse(!is.na(qval) & qval < 0.05, pval, Inf),
+               ties.method = "first") <= n_labels
+      )
+    ) |>
+    ungroup()
+}
+
 # Reference level so positive log2FC = higher at the later week
 meta_ha114 <- df[common_samples, ]
 meta_ha114 <- meta_ha114[meta_ha114$Group == "HA114", ]
@@ -195,9 +232,9 @@ list(ha114_wk14 = li_ha114_wk14, ha114_wk21 = li_ha114_wk21, ha114_wk28 = li_ha1
   purrr::reduce(full_join, by = "feature") |>
   write.csv("r_out/linda_within/linda_results.csv", row.names = FALSE)
 
-pdf_ha114_wk14 <- make_wx_plotdf(li_ha114_wk14, "Higher in Week 14", "Higher in Week 5")
-pdf_ha114_wk21 <- make_wx_plotdf(li_ha114_wk21, "Higher in Week 21", "Higher in Week 5")
-pdf_ha114_wk28 <- make_wx_plotdf(li_ha114_wk28, "Higher in Week 28", "Higher in Week 5")
+pdf_ha114_wk14 <- make_wx_plotdf_2(li_ha114_wk14, "Higher in Week 14", "Higher in Week 5")
+pdf_ha114_wk21 <- make_wx_plotdf_2(li_ha114_wk21, "Higher in Week 21", "Higher in Week 5")
+pdf_ha114_wk28 <- make_wx_plotdf_2(li_ha114_wk28, "Higher in Week 28", "Higher in Week 5")
 
 # Same x-axis range in all three plots
 x_lim_ha114 <- range(c(pdf_ha114_wk14$diff, pdf_ha114_wk21$diff, pdf_ha114_wk28$diff), na.rm = TRUE)
