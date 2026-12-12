@@ -44,7 +44,7 @@ theme_Publication <- function(base_size=12, base_family="sans") {
 } 
 
 ###------------------------------------------------------------------------------###
-# 1. Metagenomics + Fecal metabolomics data
+# 1. Metagenomics + Fecal metabolomics data (Supplementary Fig. 24)
 ###------------------------------------------------------------------------------###
 
 OUT_DIR <- "r_out_multiomics/modules_feces"
@@ -52,7 +52,7 @@ dir.create(OUT_DIR, showWarnings = FALSE, recursive = TRUE)
 options(device = function(...) pdf(NULL))  # mixOmics opens stray devices that would write Rplots*.pdf
 
 GROUP_LEVELS <- c("Water-treated", "HA-114-treated")
-GROUP_COLORS <- setNames(c(pal_nejm()(2)[2], pal_nejm()(2)[1]), GROUP_LEVELS)
+GROUP_COLORS <- setNames(c("#E5C494", "#E78AC3"), GROUP_LEVELS)
 N_TOP      <- 10    # top variables per PLS-DA dimension and block
 RHO_CUTOFF <- 0.3
 FDR_CUTOFF <- 0.05
@@ -138,11 +138,6 @@ run_module_permutation <- function(X, Y, module_stats, dataset, out_dir, seed) {
 microbiome_ids <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32",
                     "L49", "L50", "L51", "L52", "L53", "L54", "L55", "L56")
 fecal_ids <- paste0("F", 1:16)
-
-# Exclude fecal outlier F14 (= L54) from both datasets
-keep <- fecal_ids != "F14"
-microbiome_ids <- microbiome_ids[keep]
-fecal_ids <- fecal_ids[keep]
 
 meta_fec <- readRDS("r_out_metabolites_feces/metadata.RDS")
 Y <- factor(meta_fec$Group[match(fecal_ids, meta_fec$SampleID)], levels = GROUP_LEVELS)
@@ -310,10 +305,10 @@ weight_plot <- module_weights %>%
 print(weight_plot)
 
 ggsave(file.path(OUT_DIR, "modules_weights.pdf"), weight_plot,
-       width = 7, height = 6)
+       width = 10, height = 6)
 
 ###------------------------------------------------------------------------------###
-# 2. Metagenomics + Serum metabolomics data
+# 2. Metagenomics + Serum metabolomics data (Supplementary Fig. 25)
 ###------------------------------------------------------------------------------###
 
 OUT_DIR <- "r_out_multiomics/modules_serum"
@@ -323,8 +318,8 @@ serum_ids_all <- paste0("S", 1:16)
 microbiome_ids_all <- c("L25", "L26", "L27", "L28", "L29", "L30", "L31", "L32",
                         "L49", "L50", "L51", "L52", "L53", "L54", "L55", "L56")
 
-# Exclude serum outlier S5 (= L29) from both datasets
-keep_serum <- serum_ids_all != "S5"
+# Exclude serum outliers S5 (= L29) and S14 (= L54) from both datasets
+keep_serum <- !(serum_ids_all %in% c("S5", "S14"))
 serum_ids <- serum_ids_all[keep_serum]
 microbiome_ids <- microbiome_ids_all[keep_serum]
 
