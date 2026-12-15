@@ -32,7 +32,7 @@ in numerical order; later scripts use outputs of earlier ones.
 | Script                              | Manuscript                                                                                                                             |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | [`2_1_pathways.R`](2_1_pathways.R) | Figure 5H (LinDA pathways, weeks 5, 14, 21)                                                                                            |
-| [`2_2_cazymes.R`](2_2_cazymes.R)   | Supplementary Fig. 18 (CAZyme PCoA), Figure 5I and Supplementary Table 5 (LinDA CAZymes), Supplementary Fig. 19 (GH78/GH106 over time) |
+| [`2_2_cazymes.R`](2_2_cazymes.R)   | Supplementary Fig. 18 (CAZyme PCoA, LinDA CAZymes - unfiltered data), Figure 5I and Supplementary Table 5 (LinDA CAZymes), Supplementary Fig. 19 (GH106 over time) |
 
 ### Metabolomics and Multi-omics
 
