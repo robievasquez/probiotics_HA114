@@ -1,4 +1,4 @@
-# Differential abundance of species (LinDA) - Supplementary Figs. 17 and 20
+# Differential abundance of species (LinDA) - Supplementary Figs. 17 and 19
 
 # Libraries
 library(tidyverse)
@@ -177,7 +177,7 @@ if (bar_q_li_wk14$n > 0) ggsave(bar_q_li_wk14$plot, filename = "r_out/linda/lind
 if (bar_q_li_wk21$n > 0) ggsave(bar_q_li_wk21$plot, filename = "r_out/linda/linda_wk21_barplot_q05.png", width = 9, height = 0.3 * bar_q_li_wk21$n + 2, dpi = 600, device = "png", bg = "white", units = "in")
 
 #----------------------------------------------------------------------------
-# 2. Within HA-114: weeks 14, 21 and 28 vs week 5 baseline (Supplementary Fig. 20)
+# 2. Within HA-114: weeks 14, 21 and 28 vs week 5 baseline (Supplementary Fig. 19)
 #----------------------------------------------------------------------------
 
 # Plot helper for this specific plot

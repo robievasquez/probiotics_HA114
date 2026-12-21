@@ -1,4 +1,4 @@
-# Fecal metabolomics HA-114 vs water - Figure 6A-B, Supplementary Fig. 21, Supplementary Table 6
+# Fecal metabolomics HA-114 vs water - Figure 6A-B, Supplementary Fig. 20, Supplementary Table 6
 # Samples F1-F8: HA-114-treated (week 28); F9-F16: water-treated (week 21)
 
 ## Load libraries
@@ -182,7 +182,7 @@ print(pca_plot_fec)
 ggsave("r_out_metabolites_feces/pca_feces.png", pca_plot_fec, device = "png", bg = "white", width = 6, height = 6, dpi = 300)
 
 #----------------------------------------------------------------------------
-# 3. Wilcoxon tests and heatmap (Figure 6B, Supplementary Table 6)
+# 3. Wilcoxon tests and heatmap (Figure 6B, Supplementary Table 7)
 #----------------------------------------------------------------------------
 # F14 is excluded as an outlier (outside the 95% ellipse in the PCA)
 met_fec_sub <- met_fec %>%
@@ -304,7 +304,7 @@ draw(pl1_fec_sub, annotation_legend_list = list(lgd_pvalue_sub, lgd_sig_sub),
 dev.off()
 
 #----------------------------------------------------------------------------
-# 4. Boxplots for significant metabolites (Supplementary Fig. 21)
+# 4. Boxplots for significant metabolites (Supplementary Fig. 20)
 #----------------------------------------------------------------------------
 
 # Boxplots for all metabolites with a significant (BH-adjusted) q-value

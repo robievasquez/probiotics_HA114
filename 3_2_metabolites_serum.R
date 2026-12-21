@@ -1,4 +1,4 @@
-# Serum metabolomics HA-114 vs water - Figure 6C-D, Supplementary Fig. 22, Supplementary Table 7
+# Serum metabolomics HA-114 vs water - Figure 6C-D, Supplementary Fig. 21, Supplementary Table 8
 # Samples S1-S8: HA-114-treated (week 28); S9-S16: water-treated (week 21)
 
 ## Load libraries
@@ -184,7 +184,7 @@ ggsave("r_out_metabolites_serum/pca_serum_no_outlier.png", pca_plot_ser,
        width = 6, height = 6, device = "png", bg = "white", dpi = 300, units = "in")
 
 #----------------------------------------------------------------------------
-# 3. Wilcoxon tests and heatmap (Figure 6D, Supplementary Table 7)
+# 3. Wilcoxon tests and heatmap (Figure 6D, Supplementary Table 8)
 #----------------------------------------------------------------------------
 # S5 and S14 is excluded as an outlier (outside the 95% Hotelling's T2 )
 met_ser_sub <- met_ser %>%
@@ -311,7 +311,7 @@ draw(
 dev.off()
 
 #----------------------------------------------------------------------------
-# 4. Boxplots for significant metabolites (Supplementary Fig. 22)
+# 4. Boxplots for significant metabolites (Supplementary Fig. 21)
 #----------------------------------------------------------------------------
 
 # Boxplots for all metabolites with a significant (BH-adjusted) q-value

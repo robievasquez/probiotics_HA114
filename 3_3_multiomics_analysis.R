@@ -1,4 +1,4 @@
-## Multi-omics correlation modules (metagenomics + metabolites) - Supplementary Figs. 24-25
+## Multi-omics correlation modules (metagenomics + metabolites) - Supplementary Figs. 23-24
 ## PLS-DA top variables -> Spearman correlations -> network -> Louvain modules -> module values
 
 library(mixOmics)
@@ -44,7 +44,7 @@ theme_Publication <- function(base_size=12, base_family="sans") {
 } 
 
 ###------------------------------------------------------------------------------###
-# 1. Metagenomics + Fecal metabolomics data (Supplementary Fig. 24)
+# 1. Metagenomics + Fecal metabolomics data (Supplementary Fig. 23)
 ###------------------------------------------------------------------------------###
 
 OUT_DIR <- "r_out_multiomics/modules_feces"
@@ -308,7 +308,7 @@ ggsave(file.path(OUT_DIR, "modules_weights.pdf"), weight_plot,
        width = 10, height = 6)
 
 ###------------------------------------------------------------------------------###
-# 2. Metagenomics + Serum metabolomics data (Supplementary Fig. 25)
+# 2. Metagenomics + Serum metabolomics data (Supplementary Fig. 24)
 ###------------------------------------------------------------------------------###
 
 OUT_DIR <- "r_out_multiomics/modules_serum"

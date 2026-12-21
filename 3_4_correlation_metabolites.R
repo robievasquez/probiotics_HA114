@@ -1,5 +1,5 @@
 ## Correlations between microbes and metabolites within HA-114 mice at week 28
-## Figure 6E-F, Supplementary Fig. 23
+## Figure 6E-F, Supplementary Fig. 22
 
 ## Load libraries
 library(tidyverse)
@@ -79,7 +79,7 @@ p_cutoff <- 0.002 # nominal p-value used to select bugs and metabolites for the 
 
 
 #----------------------------------------------------------------------------
-# 1. Correlation between microbiome and fecal metabolites (Supplementary Fig. 23, Figure 6E)
+# 1. Correlation between microbiome and fecal metabolites (Supplementary Fig. 22, Figure 6E)
 #----------------------------------------------------------------------------
 
 ## Get microbiome data // all samples from wk 28 (HA114)
