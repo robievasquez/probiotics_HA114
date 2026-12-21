@@ -1,4 +1,4 @@
-# CAZyme analyses (Cayman, CPM) - Figure 5I, Supplementary Figs. 18-19, Supplementary Table 5
+# CAZyme analyses (Cayman, CPM) - Figure 5I, Supplementary Fig. 18, Supplementary Table 5 and 6
 
 # Library
 library(tidyverse)
@@ -55,7 +55,7 @@ cayman$sampleID <- rownames(cayman)
 meta <- readRDS("r_out/meta_microbiome.RDS")
 
 # Exclude CAZymes annotated from from HA114
-# HA114 annotation data is available upon reasonable request from the authors
+# HA114 annotation data in Supplementary Table 5
 caz_ha <- rio::import("data/all_cayman_results.csv")
 caz_ha_list <- caz_ha %>%
   pull(family) %>%
@@ -138,7 +138,7 @@ ggsave("r_out/cazymes/bdiv_bray_5_14_21.png", plot = pl_caz,
        device = "png", bg = "white", height = 5, width = 10, units = "in", dpi = 300)
 
 #----------------------------------------------------------------------------
-# 2. CAZy family abundance differences: HA114 vs Control per week (LinDA; Figure 5I, Supplementary Table 5)
+# 2. CAZy family abundance differences: HA114 vs Control per week (LinDA; Figure 5I, Supplementary Figure 18 and Supp. Table 6)
 #----------------------------------------------------------------------------
 
 # LinDA (Linear model for Differential Abundance) from MicrobiomeStat.
@@ -259,7 +259,7 @@ print(p_li_wk5_14_21_caz)
 ggsave(p_li_wk5_14_21_caz,  filename = "r_out/cazymes/linda/linda_wk5_14_21_volcano.png",  width = 5, height = 12, dpi = 300, device = "png", bg = "white")
 
 #----------------------------------------------------------------------------
-# 3. Lineplots for GH106 (Supplementary Fig. 19)
+# 3. Lineplots for GH106
 #----------------------------------------------------------------------------
 
 # CLR (centred log-ratio) transformation: log(x / geometric_mean(x)) per sample
