@@ -20,7 +20,7 @@ in numerical order; later scripts use outputs of earlier ones.
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [`1_1_clean_microbiome.R`](1_1_clean_microbiome.R)             | Prepares metadata and species abundances (input for all 1_x, 2_x and 3_x scripts)                                                |
 | [`1_2_beta_diversity.R`](1_2_beta_diversity.R)                 | Supplementary Fig. 16 (Bray-Curtis PCoA, PERMANOVA per week)                                                                     |
-| [`1_3_differential_abundance.R`](1_3_differential_abundance.R) | Supplementary Fig. 17 (LinDA HA-114 vs water, weeks 14 and 21); Supplementary Fig. 20 (LinDA within HA-114, weeks 14/21/28 vs 5) |
+| [`1_3_differential_abundance.R`](1_3_differential_abundance.R) | Supplementary Fig. 17 (LinDA HA-114 vs water, weeks 14 and 21); Supplementary Fig. 19 (LinDA within HA-114, weeks 14/21/28 vs 5) |
 | [`1_4_L_rhamnosus_abundance.R`](1_4_L_rhamnosus_abundance.R)   | Figure 5E (*L. rhamnosus* abundance)                                                                                           |
 | [`1_5_tcam_prep.R`](1_5_tcam_prep.R)                           | Prepares the TCAM input (weeks 5, 14, 21)                                                                                        |
 | [`1_6_tcam.py`](1_6_tcam.py)                                   | Runs TCAM and exports scores and loadings                                                                                        |
@@ -32,7 +32,8 @@ in numerical order; later scripts use outputs of earlier ones.
 | Script                              | Manuscript                                                                                                                             |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | [`2_1_pathways.R`](2_1_pathways.R) | Figure 5H (LinDA pathways, weeks 5, 14, 21)                                                                                            |
-| [`2_2_cazymes.R`](2_2_cazymes.R)   | Supplementary Fig. 18 (CAZyme PCoA, LinDA CAZymes - unfiltered data), Figure 5I and Supplementary Table 5 (LinDA CAZymes), Supplementary Fig. 19 (GH106 over time) |
+| [`2_2_cazymes.R`](2_2_cazymes.R)   | Supplementary Fig. 18 (CAZyme PCoA, LinDA CAZymes - unfiltered data), Figure 5I and Supplementary Table 6 (LinDA CAZymes) 
+        |
 
 ### Metabolomics and Multi-omics
 
@@ -42,10 +43,10 @@ S9-S16; L49-L56).
 
 | Script                                                            | Manuscript                                                                                  |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [`3_1_metabolites_feces.R`](3_1_metabolites_feces.R)             | Figure 6A-B, Supplementary Fig. 21, Supplementary Table 6                                   |
-| [`3_2_metabolites_serum.R`](3_2_metabolites_serum.R)             | Figure 6C-D, Supplementary Fig. 22, Supplementary Table 7                                   |
-| [`3_3_multiomics_analysis.R`](3_3_multiomics_analysis.R)         | Supplementary Figs. 24-25 (correlation networks and modules)                                |
-| [`3_4_correlation_metabolites.R`](3_4_correlation_metabolites.R) | Figure 6E-F, Supplementary Fig. 23 (microbe-metabolite correlations within HA-114, week 28) |
+| [`3_1_metabolites_feces.R`](3_1_metabolites_feces.R)             | Figure 6A-B, Supplementary Fig. 20, Supplementary Table 7                                   |
+| [`3_2_metabolites_serum.R`](3_2_metabolites_serum.R)             | Figure 6C-D, Supplementary Fig. 21, Supplementary Table 8                                   |
+| [`3_3_multiomics_analysis.R`](3_3_multiomics_analysis.R)         | Supplementary Figs. 23-24 (correlation networks and modules)                                |
+| [`3_4_correlation_metabolites.R`](3_4_correlation_metabolites.R) | Figure 6E-F, Supplementary Fig. 22 (microbe-metabolite correlations within HA-114, week 28) |
 
 ### FMT Donor Microbiome (16S)
 
