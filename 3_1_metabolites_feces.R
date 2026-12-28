@@ -184,14 +184,12 @@ ggsave("r_out_metabolites_feces/pca_feces.png", pca_plot_fec, device = "png", bg
 #----------------------------------------------------------------------------
 # 3. Wilcoxon tests and heatmap (Figure 6B, Supplementary Table 7)
 #----------------------------------------------------------------------------
-# F14 is excluded as an outlier (outside the 95% ellipse in the PCA)
 met_fec_sub <- met_fec %>%
   as.data.frame() %>%
   rownames_to_column(var = "SampleID") %>%
   column_to_rownames(var = "SampleID")
 meta_fec_sub <- readRDS("r_out_metabolites_feces/metadata.RDS") %>%
-  rename(ID = SampleID) %>%
-  dplyr::filter(!ID == "F14")
+  rename(ID = SampleID)
 
 # Compute Wilcoxon on all metabolites (Water vs HA114)
 met_with_meta_fec_sub <- met_fec_sub %>%
